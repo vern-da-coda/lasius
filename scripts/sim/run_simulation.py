@@ -25,6 +25,7 @@ import time
 
 REPO_ROOT = "/home/bjoern/Workspace/Hexapods/lasius"
 URDF_PATH = f"{REPO_ROOT}/hardware/mechanics/export/urdf/lasius.urdf"
+MJCF_PATH = f"{REPO_ROOT}/hardware/mechanics/export/mujoco/lasius.xml"
 
 # Add lasius-core package to path for kinematic and gait imports
 sys.path.insert(0, os.path.join(REPO_ROOT, "software/lasius-core/src"))
@@ -1002,20 +1003,318 @@ def run_pybullet(gui=False, steps=240, walk=False, enable_ws=False, ws_port=8765
     return True
 
 
-def run_mujoco():
+def run_mujoco(gui=False, steps=250, walk=False, enable_ws=False, ws_port=8765, dashboard=True, http_port=8000, gait_engine="omni"):
     try:
         import mujoco
+        import numpy as np
     except ImportError:
         print("❌ Error: mujoco not installed. Run: uv pip install mujoco")
         return False
-        
-    print(f"Loading URDF into MuJoCo: {URDF_PATH}")
-    model = mujoco.MjModel.from_xml_path(URDF_PATH)
+
+    try:
+        from lasius.core.motion.gait import GaitType, LegIdentifier, OmniGait
+        from lasius.core.motion.kinematics import calculate_leg_ik
+        from lasius.core.motion.walknet import LegSensoryFeedback, WalknetGait
+        from lasius.core.sim.backends.mujoco_backend import _rotmat_to_rpy
+    except ImportError as e:
+        print(f"❌ Error importing lasius-core modules: {e}")
+        return False
+
+    mjcf_path = Path(MJCF_PATH)
+    if not mjcf_path.is_file():
+        print(f"ℹ️ MJCF nicht gefunden ({mjcf_path}) — erzeuge via export_mjcf.py ...")
+        from export_mjcf import build_mjcf
+        build_mjcf(mjcf_path)
+
+    # Start WebSocket and Dashboard HTTP Servers if requested
+    ws_server = None
+    http_server = None
+    if enable_ws:
+        ws_server = SimWebSocketServer(port=ws_port)
+        ws_server.start()
+        if dashboard:
+            http_server = SimHttpServer(port=http_port, ws_server=ws_server)
+            http_server.start()
+
+    print(f"Loading MJCF into MuJoCo: {mjcf_path}")
+    model = mujoco.MjModel.from_xml_path(str(mjcf_path))
+    model.opt.timestep = 1.0 / 250.0
     data = mujoco.MjData(model)
-    print(f"Loaded Lasius in MuJoCo: {model.nq} generalized coordinates, {model.nv} degrees of freedom.")
-    
-    mujoco.mj_step(model, data)
-    print("✅ MuJoCo simulation step executed successfully.")
+    print(f"Loaded Lasius in MuJoCo: nq={model.nq}, nv={model.nv}, nu={model.nu} actuators.")
+
+    base_body_id = int(mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_BODY, "base_link"))
+    floor_geom_id = int(mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_GEOM, "floor"))
+
+    leg_map = {
+        LegIdentifier.LEFT_FRONT: ("left_front", "lf"),
+        LegIdentifier.LEFT_MIDDLE: ("left_middle", "lm"),
+        LegIdentifier.LEFT_REAR: ("left_rear", "lr"),
+        LegIdentifier.RIGHT_FRONT: ("right_front", "rf"),
+        LegIdentifier.RIGHT_MIDDLE: ("right_middle", "rm"),
+        LegIdentifier.RIGHT_REAR: ("right_rear", "rr"),
+    }
+
+    joint_qpos_adr = {}
+    actuator_ids = {}
+    for _, (prefix, _) in leg_map.items():
+        for j_type in ("coxa", "femur", "tibia"):
+            key = f"{prefix}_{j_type}"
+            jid = int(mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, key))
+            aid = int(mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_ACTUATOR, f"act_{key}"))
+            joint_qpos_adr[key] = int(model.jnt_qposadr[jid])
+            actuator_ids[key] = aid
+
+    foot_geom_map = {}
+    for lid, (_, short) in leg_map.items():
+        gid = int(mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_GEOM, f"geom_{short}_foot"))
+        foot_geom_map[gid] = lid
+
+    # Set up Gait engine (50 Hz update rate: OmniGait or decentralized WalknetGait)
+    init_walk_y = 1.0 if walk else 0.0
+    if gait_engine == "walknet":
+        gait = WalknetGait(
+            walk_y=init_walk_y,
+            step_length=40.0,
+            step_height=28.0,
+            gait_speed=1.0,
+            use_foot_switches=True,
+        )
+        print("🐜 Gait Engine: Decentralized Walknet (Cruse Rules 1–4 + Elevator & Searching Reflexes)")
+    else:
+        gait = OmniGait(
+            gait_type=GaitType.TRIPOD,
+            walk_y=init_walk_y,
+            step_length=40.0,
+            step_height=28.0,
+            gait_speed=1.0,
+            harmonic_stance=False,
+        )
+
+    cforce_buf = np.zeros(6, dtype=np.float64)
+
+    def _get_active_foot_contacts():
+        contacts = {lid: False for lid in LegIdentifier}
+        for i in range(int(data.ncon)):
+            con = data.contact[i]
+            g1, g2 = int(con.geom1), int(con.geom2)
+            lid = None
+            if g1 == floor_geom_id and g2 in foot_geom_map:
+                lid = foot_geom_map[g2]
+            elif g2 == floor_geom_id and g1 in foot_geom_map:
+                lid = foot_geom_map[g1]
+            if lid is not None and not contacts[lid]:
+                mujoco.mj_contactForce(model, data, i, cforce_buf)
+                if abs(float(cforce_buf[0])) > 0.4:
+                    contacts[lid] = True
+        return contacts
+
+    def _feed_walknet_contacts():
+        if not hasattr(gait, "update_feedback"):
+            return
+        contacts = _get_active_foot_contacts()
+        gait.update_feedback({
+            lid: LegSensoryFeedback(foot_contact=contacts[lid]) for lid in LegIdentifier
+        })
+
+    # Initialize robot cleanly in neutral standing stance
+    mujoco.mj_resetData(model, data)
+    data.qpos[0:3] = [0.0, 0.0, 0.064]
+    data.qpos[3:7] = [1.0, 0.0, 0.0, 0.0]
+    coords_dict = gait.tick()
+    for leg_id, (x, y, z) in coords_dict.items():
+        prefix, _ = leg_map[leg_id]
+        c_deg, f_deg, t_deg = calculate_leg_ik(x, y, z, coxa_len=56.5, femur_len=100.0, tibia_len=152.6)
+        for j_name, rad in [
+            ("coxa", math.radians(-c_deg)),
+            ("femur", math.radians(-f_deg)),
+            ("tibia", math.radians(t_deg + 90.0)),
+        ]:
+            key = f"{prefix}_{j_name}"
+            data.qpos[joint_qpos_adr[key]] = rad
+            data.ctrl[actuator_ids[key]] = rad
+    mujoco.mj_forward(model, data)
+
+    def _sync_ws_commands():
+        if ws_server and ws_server.updated:
+            ws_server.updated = False
+            gait.walk_x = ws_server.walk_x
+            gait.walk_y = ws_server.walk_y
+            gait.turn_z = ws_server.turn_z
+            gait.gait_speed = ws_server.gait_speed
+            gait.step_height = ws_server.step_height
+            gait.step_length = ws_server.step_length
+            gait.body_height = ws_server.body_height
+            if hasattr(gait, "body_roll"):
+                gait.body_roll = ws_server.body_roll
+            if hasattr(gait, "body_pitch"):
+                gait.body_pitch = ws_server.body_pitch
+            target_gait_str = ws_server.gait_type
+            if hasattr(gait, "gait_type") and target_gait_str in [g.value for g in GaitType]:
+                gait.gait_type = GaitType(target_gait_str)
+
+    def _step_control_tick(tick_idx):
+        _sync_ws_commands()
+        _feed_walknet_contacts()
+        coords = gait.tick()
+        angles_dict = {}
+        for leg_id, (x, y, z) in coords.items():
+            prefix, _ = leg_map[leg_id]
+            try:
+                c_deg, f_deg, t_deg = calculate_leg_ik(x, y, z, coxa_len=56.5, femur_len=100.0, tibia_len=152.6)
+                for j_name, base_deg in [("coxa", c_deg), ("femur", f_deg), ("tibia", t_deg)]:
+                    servo_key = f"{prefix}_{j_name}"
+                    aid = actuator_ids[servo_key]
+                    if ws_server and servo_key in ws_server.relaxed_servos:
+                        model.actuator_forcerange[aid] = [0.0, 0.0]
+                        actual_rad = float(data.qpos[joint_qpos_adr[servo_key]])
+                        if j_name in ("coxa", "femur"):
+                            actual_deg = -round(math.degrees(actual_rad), 2)
+                        else:
+                            actual_deg = round(math.degrees(actual_rad) - 90.0, 2)
+                        angles_dict[servo_key] = actual_deg
+                    else:
+                        model.actuator_forcerange[aid] = [-1.5, 1.5]
+                        if ws_server and servo_key in ws_server.joint_overrides:
+                            target_deg = ws_server.joint_overrides[servo_key]
+                        else:
+                            target_deg = base_deg
+                        if j_name in ("coxa", "femur"):
+                            target_rad = math.radians(-target_deg)
+                        else:
+                            target_rad = math.radians(target_deg + 90.0)
+                        data.ctrl[aid] = target_rad
+                        angles_dict[servo_key] = round(target_deg, 2)
+            except Exception:
+                pass
+
+        if ws_server and ws_server.clients:
+            if tick_idx % 2 == 0 and angles_dict:
+                ws_server.broadcast({"type": "angles", "data": angles_dict})
+            if tick_idx % 5 == 0:
+                pos = data.xipos[base_body_id]
+                rot = data.xmat[base_body_id].reshape(3, 3)
+                rpy = _rotmat_to_rpy(rot)
+                ws_server.broadcast({
+                    "type": "state",
+                    "data": {
+                        "connected": True,
+                        "is_paused": ws_server.is_paused,
+                        "locomotion_active": bool(gait.walk_x or gait.walk_y or gait.turn_z),
+                        "gait_type": gait.gait_type.value if hasattr(gait, "gait_type") else "walknet",
+                        "gait_speed": gait.gait_speed,
+                        "step_height": gait.step_height,
+                        "step_length": gait.step_length,
+                        "walk_x": gait.walk_x,
+                        "walk_y": gait.walk_y,
+                        "turn_z": gait.turn_z,
+                        "body_height": gait.body_height,
+                        "body_roll": round(math.degrees(rpy[0]), 1),
+                        "body_pitch": round(math.degrees(rpy[1]), 1),
+                        "position": [round(float(val), 3) for val in pos],
+                        "rpy_deg": [round(math.degrees(a), 1) for a in rpy],
+                    },
+                })
+
+    physics_substeps = 5  # 50 Hz gait * 5 substeps = 250 Hz physics
+
+    if gui:
+        import mujoco.viewer
+
+        def _on_key(keycode: int):
+            if keycode == 265:  # Up arrow
+                gait.walk_y = 1.0
+                gait.turn_z = 0.0
+                print("▶ Befehl: Vorwärts laufen")
+            elif keycode == 264:  # Down arrow
+                gait.walk_y = -1.0
+                gait.turn_z = 0.0
+                print("◀ Befehl: Rückwärts laufen")
+            elif keycode == 263:  # Left arrow
+                gait.turn_z = 1.0
+                gait.walk_y = 0.0
+                print("↺ Befehl: Links drehen")
+            elif keycode == 262:  # Right arrow
+                gait.turn_z = -1.0
+                gait.walk_y = 0.0
+                print("↻ Befehl: Rechts drehen")
+            elif keycode == 32:  # Space
+                gait.walk_y = 0.0
+                gait.walk_x = 0.0
+                gait.turn_z = 0.0
+                print("⏹ Befehl: Stopp / Neutraler Stand")
+            elif keycode in (ord("t"), ord("T")) and hasattr(gait, "gait_type"):
+                gait.gait_type = GaitType.TRIPOD
+                print("⚙️ Gangart: Tripod Gait")
+            elif keycode in (ord("r"), ord("R")) and hasattr(gait, "gait_type"):
+                gait.gait_type = GaitType.RIPPLE
+                print("⚙️ Gangart: Ripple Gait")
+            elif keycode in (ord("w"), ord("W")) and hasattr(gait, "gait_type"):
+                gait.gait_type = GaitType.WAVE
+                print("⚙️ Gangart: Wave Gait")
+
+        print("\n🎮 Interactive MuJoCo 3D Locomotion Simulation:")
+        print("  ┌────────────────────────────────────────────────────────┐")
+        print("  │  Tastatur-Steuerung (MuJoCo Viewer):                   │")
+        print("  │  • ↑ / ↓ / ← / →:   Vorwärts / Rückwärts / Drehen     │")
+        print("  │  • Leertaste:       Stopp / Neutraler Stand           │")
+        print("  │  • T / R / W:       Tripod / Ripple / Wave Gangart    │")
+        if enable_ws and ws_server and ws_server.is_running:
+            print(f"  │  • WS Telemetrie:   ws://127.0.0.1:{ws_port}           │")
+            if http_server and http_server.httpd:
+                print(f"  │  • 3D Dashboard:    http://localhost:{http_port}          │")
+        print("  └────────────────────────────────────────────────────────┘\n")
+
+        tick_count = 0
+        try:
+            with mujoco.viewer.launch_passive(model, data, key_callback=_on_key) as viewer:
+                viewer.cam.distance = 0.70
+                viewer.cam.azimuth = 135.0
+                viewer.cam.elevation = -25.0
+                viewer.cam.lookat[:] = [0.0, 0.0, 0.08]
+                while viewer.is_running():
+                    t_tick_start = time.perf_counter()
+                    tick_count += 1
+                    _step_control_tick(tick_count)
+                    for _ in range(physics_substeps):
+                        mujoco.mj_step(model, data)
+                    pos = data.xipos[base_body_id]
+                    viewer.cam.lookat[:] = [pos[0], pos[1], max(float(pos[2]), 0.05)]
+                    viewer.sync()
+                    elapsed = time.perf_counter() - t_tick_start
+                    sleep_time = (1.0 / 50.0) - elapsed
+                    if sleep_time > 0:
+                        time.sleep(sleep_time)
+        except KeyboardInterrupt:
+            pass
+        finally:
+            if http_server:
+                http_server.stop()
+            if ws_server:
+                ws_server.stop()
+    else:
+        ticks = max(1, steps // physics_substeps)
+        actual_steps = ticks * physics_substeps
+        print(f"Stepping MuJoCo simulation ({actual_steps} steps @ 250 Hz = {actual_steps / 250.0:.2f}s, walk={walk})...")
+        t0 = time.perf_counter()
+        for tick_idx in range(ticks):
+            _step_control_tick(tick_idx)
+            for _ in range(physics_substeps):
+                mujoco.mj_step(model, data)
+        elapsed = max(time.perf_counter() - t0, 1e-9)
+        print(f"Simulation completed in {elapsed:.3f}s ({actual_steps / elapsed:.1f} physics steps/s).")
+        if http_server:
+            http_server.stop()
+        if ws_server:
+            ws_server.stop()
+
+    pos = data.xipos[base_body_id]
+    rot = data.xmat[base_body_id].reshape(3, 3)
+    rpy = _rotmat_to_rpy(rot)
+    contacts = _get_active_foot_contacts()
+    print(f"Final Chassis CoM Position: [X={pos[0]:.3f}, Y={pos[1]:.3f}, Z={pos[2]:.3f}] m")
+    print(f"Final Chassis Orientation (RPY): [R={math.degrees(rpy[0]):.1f}°, P={math.degrees(rpy[1]):.1f}°, Y={math.degrees(rpy[2]):.1f}°]")
+    print(f"Active Foot Contacts: {sum(contacts.values())}/6 ({[k.name for k, v in contacts.items() if v]})")
+    print("✅ MuJoCo simulation finished successfully.")
     return True
 
 
@@ -1037,7 +1336,16 @@ def main():
     enable_ws = args.ws or args.gui
 
     if args.engine == "mujoco":
-        run_mujoco()
+        run_mujoco(
+            gui=args.gui,
+            steps=args.steps,
+            walk=args.walk,
+            enable_ws=enable_ws,
+            ws_port=args.ws_port,
+            dashboard=args.dashboard,
+            http_port=args.http_port,
+            gait_engine=args.gait_engine,
+        )
     else:
         run_pybullet(
             gui=args.gui,

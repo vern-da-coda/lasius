@@ -63,6 +63,7 @@ def load_training_meta(model_path: Path) -> Dict[str, Any]:
 def run_episode(
     model: Optional[Any],
     vecnorm_path: Optional[Path],
+    engine: str,
     action_mode: str,
     terrain: str,
     difficulty: float,
@@ -81,6 +82,7 @@ def run_episode(
 
     def _make():
         return LasiusGymEnv(
+            engine=engine,
             render_mode=None if headless else "human",
             action_mode=action_mode,
             fixed_command=command,
@@ -191,8 +193,9 @@ def run_episode(
 
 
 def run_ab_benchmark(
-    model: PPO,
+    model: Any,
     vecnorm_path: Optional[Path],
+    engine: str,
     action_mode: str,
     realistic_servos: bool,
     use_tof_grid: bool,
@@ -211,7 +214,7 @@ def run_ab_benchmark(
     ]
 
     print("\n=========================================================================================================")
-    print("🧪 Lasius v2 A/B Benchmark: Analytical OmniGait Baseline vs. Trained PPO Policy")
+    print(f"🧪 Lasius v2 A/B Benchmark [{engine.upper()}]: Analytical OmniGait Baseline vs. Trained PPO Policy")
     print("=========================================================================================================")
     header = (
         f"{'Scenario':20s} | {'Mode':8s} | {'Steps':>5s} | {'Reward':>8s} | "
@@ -228,6 +231,7 @@ def run_ab_benchmark(
         res_base = run_episode(
             model=None,
             vecnorm_path=None,
+            engine=engine,
             action_mode=action_mode,
             terrain=terrain,
             difficulty=diff,
@@ -244,6 +248,7 @@ def run_ab_benchmark(
         res_ppo = run_episode(
             model=model,
             vecnorm_path=vecnorm_path,
+            engine=engine,
             action_mode=action_mode,
             terrain=terrain,
             difficulty=diff,
@@ -286,7 +291,8 @@ def run_ab_benchmark(
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Evaluate Trained Lasius v2 RL Locomotion Policy")
-    parser.add_argument("--model", type=str, default=None, help="Path to trained PPO model .zip file")
+    parser.add_argument("--engine", choices=["pybullet", "mujoco"], default=None, help="Physics engine backend (defaults to model metadata or pybullet)")
+    parser.add_argument("--model", type=str, default=None, help="Path to trained PPO model .zip or .npz file")
     parser.add_argument("--baseline", action="store_true", help="Run analytical baseline (zero residual)")
     parser.add_argument("--compare", action="store_true", help="Run full A/B benchmark (Baseline vs. PPO across terrains)")
     parser.add_argument("--action-mode", choices=["residual", "direct"], default=None)
@@ -345,6 +351,7 @@ def main() -> None:
             else:
                 model = PPO.load(str(model_path))
 
+    engine = args.engine or meta.get("engine", "pybullet")
     action_mode = args.action_mode or meta.get("action_mode", "residual")
     realistic_servos = (not args.ideal_servos) if args.ideal_servos else bool(meta.get("realistic_servos", True))
     use_tof_grid = args.use_tof_grid or bool(meta.get("use_tof_grid", False))
@@ -356,6 +363,7 @@ def main() -> None:
         run_ab_benchmark(
             model=model,
             vecnorm_path=vecnorm_path,
+            engine=engine,
             action_mode=action_mode,
             realistic_servos=realistic_servos,
             use_tof_grid=use_tof_grid,
@@ -367,6 +375,7 @@ def main() -> None:
     print("==========================================================")
     print("🤖 Lasius Hexapod v2: RL Policy Evaluation")
     print("==========================================================")
+    print(f"Engine:       {engine}")
     print(f"Modus:        {'Baseline (Zero-Residual)' if args.baseline else 'Trained PPO Policy'}")
     print(f"Terrain:      {args.terrain} (difficulty={args.difficulty:.2f})")
     print(f"Kommando:     vx={args.vx:+.2f} m/s, vy={args.vy:+.2f} m/s, wz={args.wz:+.2f} rad/s")
@@ -379,6 +388,7 @@ def main() -> None:
             res = run_episode(
                 model=model,
                 vecnorm_path=vecnorm_path,
+                engine=engine,
                 action_mode=action_mode,
                 terrain=args.terrain,
                 difficulty=args.difficulty,

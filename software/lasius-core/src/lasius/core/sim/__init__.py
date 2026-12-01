@@ -2,9 +2,10 @@
 Lasius Simulation & Reinforcement Learning Subpackage (`lasius.core.sim`).
 
 Provides:
-- `LasiusGymEnv`: Sim-to-Real Gymnasium environment wrapping PyBullet (`body_assembly` URDF)
+- `LasiusGymEnv`: Sim-to-Real Gymnasium environment supporting PyBullet & MuJoCo backends
+- `PhysicsBackend`, `PyBulletBackend`, `MuJoCoBackend`: Interchangeable physics engines
 - `ServoActuatorModel` & `ActuatorConfig`: Reely NR-645 MG BB servo dynamics & soft limits
-- `TerrainGenerator` & `TerrainType`: Procedural flat/rough/slopes/steps/mixed terrain engine
+- `HeightfieldGenerator`, `TerrainGenerator` & `TerrainType`: Procedural terrain engine
 """
 
 try:
@@ -16,20 +17,31 @@ except ImportError:
 
 try:
     from .actuator import ActuatorConfig, ServoActuatorModel, build_joint_limits_rad
+    from .backends import BasePoseVel, MuJoCoBackend, PhysicsBackend, PyBulletBackend
     from .gym_env import LasiusGymEnv
-    from .terrain import TerrainGenerator, TerrainType
+    from .terrain import HeightfieldGenerator, TerrainGenerator, TerrainType
 except ImportError:
     ActuatorConfig = None
-    ServoActuatorModel = None
-    build_joint_limits_rad = None
+    BasePoseVel = None
+    HeightfieldGenerator = None
     LasiusGymEnv = None
+    MuJoCoBackend = None
+    PhysicsBackend = None
+    PyBulletBackend = None
+    ServoActuatorModel = None
     TerrainGenerator = None
     TerrainType = None
+    build_joint_limits_rad = None
 
 __all__ = [
     "ActuatorConfig",
     "AdaptiveGateConfig",
+    "BasePoseVel",
+    "HeightfieldGenerator",
     "LasiusGymEnv",
+    "MuJoCoBackend",
+    "PhysicsBackend",
+    "PyBulletBackend",
     "ResidualPolicyRunner",
     "ServoActuatorModel",
     "TerrainGenerator",

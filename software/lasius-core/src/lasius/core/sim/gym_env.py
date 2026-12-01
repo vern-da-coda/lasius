@@ -2,9 +2,10 @@
 Lasius Hexapod v2 Sim-to-Real Gymnasium Environment (`LasiusGymEnv`).
 
 Purpose & Role:
-    Standard Gymnasium environment wrapping PyBullet rigid-body physics for
-    training adaptive locomotion policies (PPO / SAC) on the 18-DOF Lasius v2
-    Hexapod (`body_assembly.FCStd` URDF — chassis + 6 legs, no head/gaster).
+    Standard Gymnasium environment supporting interchangeable **PyBullet** and
+    **MuJoCo** rigid-body physics backends (`engine="pybullet" | "mujoco"`) for
+    training and cross-engine Sim-to-Sim verification of adaptive locomotion
+    policies (PPO / SAC) on the 18-DOF Lasius v2 Hexapod (`body_assembly.FCStd`).
 
     Engineered for zero-cheat Sim-to-Real transfer:
     - Realistic Reely NR-645 MG BB servo actuator dynamics (tau = 75 ms lag,
@@ -38,17 +39,16 @@ import gymnasium as gym
 from gymnasium import spaces
 import numpy as np
 
-try:
-    import pybullet as p
-    import pybullet_data
-except ImportError:
-    p = None
-    pybullet_data = None
-
 from lasius.core.motion.gait import GaitType, LegIdentifier, OmniGait
 from lasius.core.motion.kinematics import calculate_leg_ik
 from lasius.core.sim.actuator import ActuatorConfig, ServoActuatorModel
-from lasius.core.sim.terrain import TerrainGenerator, TerrainType
+from lasius.core.sim.backends import (
+    BasePoseVel,
+    MuJoCoBackend,
+    PhysicsBackend,
+    PyBulletBackend,
+)
+from lasius.core.sim.terrain import TerrainType
 
 
 def _find_repo_root() -> Path:
@@ -61,6 +61,9 @@ def _find_repo_root() -> Path:
 
 DEFAULT_URDF_PATH = (
     _find_repo_root() / "hardware" / "mechanics" / "export" / "urdf" / "lasius.urdf"
+)
+DEFAULT_MJCF_PATH = (
+    _find_repo_root() / "hardware" / "mechanics" / "export" / "mujoco" / "lasius.xml"
 )
 
 # Canonical leg ordering (6 legs, 18 revolute joints)
@@ -84,7 +87,7 @@ MAX_CMD_VX = 0.08   # m/s (+X forward)
 MAX_CMD_VY = 0.07   # m/s (+Y left)
 MAX_CMD_WZ = 0.28   # rad/s (+Z CCW yaw)
 
-# Nominal standing height of base_link origin above local ground (v2 bionic ant stance)
+# Nominal standing height of base_link CoM above local ground (v2 bionic ant stance)
 TARGET_CLEARANCE_M = 0.093
 DROP_TERMINATION_CLEARANCE_M = 0.040
 TILT_TERMINATION_RAD = 0.65  # ~37.2 deg
@@ -93,6 +96,9 @@ TILT_TERMINATION_RAD = 0.65  # ~37.2 deg
 class LasiusGymEnv(gym.Env):
     """
     Sim-to-Real Gymnasium Environment for Lasius v2 Hexapod Locomotion.
+
+    Supports `engine="pybullet"` (default) and `engine="mujoco"` with identical
+    observation/action spaces, actuator dynamics, procedural terrains, and rewards.
     """
 
     metadata = {"render_modes": ["human", "rgb_array"], "render_fps": 50}
@@ -100,6 +106,8 @@ class LasiusGymEnv(gym.Env):
     def __init__(
         self,
         urdf_path: Optional[str | Path] = None,
+        mjcf_path: Optional[str | Path] = None,
+        engine: str = "pybullet",
         render_mode: Optional[str] = None,
         action_mode: str = "residual",
         control_freq: float = 50.0,
@@ -119,22 +127,19 @@ class LasiusGymEnv(gym.Env):
     ):
         super().__init__()
 
-        if p is None:
-            raise ImportError(
-                "PyBullet is required for LasiusGymEnv. Install via 'pip install pybullet'."
+        engine_norm = engine.strip().lower()
+        if engine_norm not in ("pybullet", "mujoco"):
+            raise ValueError(
+                f"Unsupported physics engine: '{engine}'. Expected 'pybullet' or 'mujoco'."
             )
-
-        self.urdf_path = str(urdf_path or DEFAULT_URDF_PATH)
-        if not Path(self.urdf_path).is_file():
-            raise FileNotFoundError(
-                f"Lasius URDF model not found at '{self.urdf_path}'."
-            )
-
         if action_mode not in ("residual", "direct"):
             raise ValueError(
                 f"Invalid action_mode: '{action_mode}'. Expected 'residual' or 'direct'."
             )
 
+        self.engine = engine_norm
+        self.urdf_path = str(urdf_path or DEFAULT_URDF_PATH)
+        self.mjcf_path = str(mjcf_path or DEFAULT_MJCF_PATH)
         self.action_mode = action_mode
         self.render_mode = render_mode
         self.control_freq = float(control_freq)
@@ -164,15 +169,6 @@ class LasiusGymEnv(gym.Env):
         self.prev_action = np.zeros(18, dtype=np.float32)
         self.current_cmd = np.zeros(3, dtype=np.float32)  # [vx, vy, wz]
         self._next_push_step = 0
-        self._nominal_base_mass = 0.722
-
-        # PyBullet Client & IDs
-        self.client_id = -1
-        self.robot_id = -1
-        self.terrain: Optional[TerrainGenerator] = None
-        self.joint_indices: Dict[str, int] = {}
-        self.joint_index_list: List[int] = []
-        self.foot_link_indices: List[int] = []
         self.nominal_standing_angles = np.zeros(18, dtype=np.float32)
 
         # Actuator model (Reely NR-645 MG BB)
@@ -207,9 +203,44 @@ class LasiusGymEnv(gym.Env):
             low=-1.0, high=1.0, shape=(18,), dtype=np.float32
         )
 
-        # Initialize PyBullet simulation
-        self._init_pybullet()
+        # Instantiate selected physics backend
+        self.backend: PhysicsBackend = self._create_backend()
+        self.joint_indices = self.backend.joint_indices
+        self.foot_link_indices = self.backend.foot_link_indices
+        self.terrain = getattr(self.backend, "terrain", None)
+
         self._compute_standing_posture()
+
+    def _create_backend(self) -> PhysicsBackend:
+        if self.engine == "mujoco":
+            return MuJoCoBackend(
+                model_path=self.mjcf_path,
+                joint_names=JOINT_NAMES,
+                foot_link_names=FOOT_LINK_NAMES,
+                physics_dt=self.physics_dt,
+                terrain_type=self.terrain_type,
+                lateral_friction=self.lateral_friction,
+                render_mode=self.render_mode,
+            )
+        return PyBulletBackend(
+            model_path=self.urdf_path,
+            joint_names=JOINT_NAMES,
+            foot_link_names=FOOT_LINK_NAMES,
+            physics_dt=self.physics_dt,
+            terrain_type=self.terrain_type,
+            lateral_friction=self.lateral_friction,
+            render_mode=self.render_mode,
+        )
+
+    @property
+    def client_id(self) -> int:
+        """PyBullet physics client ID (returns -1 when running on MuJoCo)."""
+        return getattr(self.backend, "client_id", -1)
+
+    @property
+    def robot_id(self) -> int:
+        """PyBullet robot body ID (returns -1 when running on MuJoCo)."""
+        return getattr(self.backend, "robot_id", -1)
 
     def set_difficulty(self, difficulty: float) -> float:
         """
@@ -219,84 +250,8 @@ class LasiusGymEnv(gym.Env):
         self.terrain_difficulty = float(np.clip(difficulty, 0.0, 1.0))
         return self.terrain_difficulty
 
-    def _init_pybullet(self) -> None:
-        """Initializes PyBullet physics client, procedural terrain, and v2 robot URDF."""
-        if self.render_mode == "human":
-            self.client_id = p.connect(p.GUI)
-            p.configureDebugVisualizer(
-                p.COV_ENABLE_GUI, 0, physicsClientId=self.client_id
-            )
-            p.resetDebugVisualizerCamera(
-                cameraDistance=0.65,
-                cameraYaw=45,
-                cameraPitch=-25,
-                cameraTargetPosition=[0, 0, 0.10],
-                physicsClientId=self.client_id,
-            )
-        else:
-            self.client_id = p.connect(p.DIRECT)
-
-        p.setAdditionalSearchPath(
-            pybullet_data.getDataPath(), physicsClientId=self.client_id
-        )
-        p.setGravity(0, 0, -9.81, physicsClientId=self.client_id)
-        p.setTimeStep(self.physics_dt, physicsClientId=self.client_id)
-
-        # Terrain (plane.urdf for flat, reusable GEOM_HEIGHTFIELD for uneven modes)
-        self.terrain = TerrainGenerator(
-            client_id=self.client_id,
-            terrain_type=self.terrain_type,
-            lateral_friction=self.lateral_friction,
-        )
-
-        # Robot URDF (body_assembly.FCStd — chassis + 6 legs, no head/gaster)
-        start_pos = [0.0, 0.0, 0.098]
-        start_orn = p.getQuaternionFromEuler(
-            [0.0, 0.0, 0.0], physicsClientId=self.client_id
-        )
-        self.robot_id = p.loadURDF(
-            self.urdf_path,
-            start_pos,
-            start_orn,
-            flags=p.URDF_USE_INERTIA_FROM_FILE,
-            physicsClientId=self.client_id,
-        )
-
-        # Record nominal base_link mass for mass domain randomization
-        base_dyn = p.getDynamicsInfo(self.robot_id, -1, physicsClientId=self.client_id)
-        self._nominal_base_mass = float(base_dyn[0])
-
-        # Map revolute joints and foot contact links
-        foot_map: Dict[str, int] = {}
-        num_joints = p.getNumJoints(self.robot_id, physicsClientId=self.client_id)
-        for i in range(num_joints):
-            info = p.getJointInfo(self.robot_id, i, physicsClientId=self.client_id)
-            j_name = info[1].decode("utf-8")
-            link_name = info[12].decode("utf-8")
-            if j_name in JOINT_NAMES:
-                self.joint_indices[j_name] = i
-                p.changeDynamics(
-                    self.robot_id,
-                    i,
-                    lateralFriction=self.lateral_friction,
-                    physicsClientId=self.client_id,
-                )
-            if link_name in FOOT_LINK_NAMES:
-                foot_map[link_name] = i
-                p.changeDynamics(
-                    self.robot_id,
-                    i,
-                    lateralFriction=1.8,
-                    contactStiffness=30000.0,
-                    contactDamping=1000.0,
-                    physicsClientId=self.client_id,
-                )
-
-        self.joint_index_list = [self.joint_indices[name] for name in JOINT_NAMES]
-        self.foot_link_indices = [foot_map[name] for name in FOOT_LINK_NAMES]
-
     def _compute_standing_posture(self) -> None:
-        """Computes reference URDF joint angles for neutral v2 bionic ant stance."""
+        """Computes reference URDF/MJCF joint angles for neutral v2 bionic ant stance."""
         self.gait.set_velocity(0.0, 0.0, 0.0, immediate=True)
         coords = self.gait.tick()
         self.nominal_standing_angles = self._coords_to_urdf_angles(coords)
@@ -305,7 +260,7 @@ class LasiusGymEnv(gym.Env):
     def _coords_to_urdf_angles(
         coords: Dict[LegIdentifier, Tuple[float, float, float]],
     ) -> np.ndarray:
-        """Converts leg-frame Cartesian foot targets (mm) to 18 URDF radians."""
+        """Converts leg-frame Cartesian foot targets (mm) to 18 URDF/MJCF radians."""
         angles = np.zeros(18, dtype=np.float32)
         idx = 0
         for leg_id, _, _ in LEG_ORDER:
@@ -338,52 +293,15 @@ class LasiusGymEnv(gym.Env):
                 )
 
         # Calibrated sign-consistent mapping to OmniGait:
-        #   URDF +X forward -> OmniGait +walk_y
-        #   URDF +Y left    -> OmniGait -walk_x (OmniGait +walk_x strafes right!)
-        #   URDF +Z CCW yaw -> OmniGait +turn_z
+        #   URDF/MJCF +X forward -> OmniGait +walk_y
+        #   URDF/MJCF +Y left    -> OmniGait -walk_x (OmniGait +walk_x strafes right!)
+        #   URDF/MJCF +Z CCW yaw -> OmniGait +turn_z
         walk_y = float(np.clip(self.current_cmd[0] / MAX_CMD_VX, -1.0, 1.0))
         walk_x = float(np.clip(-self.current_cmd[1] / MAX_CMD_VY, -1.0, 1.0))
         turn_z = float(np.clip(self.current_cmd[2] / MAX_CMD_WZ, -1.0, 1.0))
         self.gait.set_velocity(
             walk_x=walk_x, walk_y=walk_y, turn_z=turn_z, immediate=immediate
         )
-
-    def _apply_domain_randomization(self) -> float:
-        """Randomizes ground/foot friction and chassis mass for the episode."""
-        if not self.domain_randomization:
-            p.changeDynamics(
-                self.robot_id,
-                -1,
-                mass=self._nominal_base_mass,
-                physicsClientId=self.client_id,
-            )
-            for f_idx in self.foot_link_indices:
-                p.changeDynamics(
-                    self.robot_id,
-                    f_idx,
-                    lateralFriction=1.8,
-                    physicsClientId=self.client_id,
-                )
-            return self.lateral_friction
-
-        ground_friction = float(self.np_random.uniform(0.7, 1.6))
-        foot_friction = float(self.np_random.uniform(1.2, 2.2))
-        mass_scale = float(self.np_random.uniform(0.85, 1.15))
-
-        p.changeDynamics(
-            self.robot_id,
-            -1,
-            mass=self._nominal_base_mass * mass_scale,
-            physicsClientId=self.client_id,
-        )
-        for f_idx in self.foot_link_indices:
-            p.changeDynamics(
-                self.robot_id,
-                f_idx,
-                lateralFriction=foot_friction,
-                physicsClientId=self.client_id,
-            )
-        return ground_friction
 
     def reset(
         self,
@@ -400,8 +318,11 @@ class LasiusGymEnv(gym.Env):
         self.prev_action = np.zeros(18, dtype=np.float32)
 
         # 1. Domain randomization & terrain generation
-        ground_friction = self._apply_domain_randomization()
-        active_terrain = self.terrain.reset(
+        ground_friction = self.backend.apply_domain_randomization(
+            enabled=self.domain_randomization,
+            rng=self.np_random,
+        )
+        active_terrain = self.backend.reset_terrain(
             difficulty=self.terrain_difficulty,
             rng=self.np_random,
             lateral_friction=ground_friction,
@@ -421,17 +342,10 @@ class LasiusGymEnv(gym.Env):
             start_x, start_y = float(pos_noise[0]), float(pos_noise[1])
             yaw_noise = float(self.np_random.uniform(-math.pi, math.pi))
 
-        spawn_ground_z = self.terrain.get_local_max_height(start_x, start_y, radius_m=0.22)
+        spawn_ground_z = self.backend.get_terrain_local_max_height(
+            start_x, start_y, radius_m=0.22
+        )
         start_pos = [start_x, start_y, spawn_ground_z + TARGET_CLEARANCE_M + 0.005]
-        start_orn = p.getQuaternionFromEuler(
-            [0.0, 0.0, yaw_noise], physicsClientId=self.client_id
-        )
-        p.resetBasePositionAndOrientation(
-            self.robot_id, start_pos, start_orn, physicsClientId=self.client_id
-        )
-        p.resetBaseVelocity(
-            self.robot_id, [0.0, 0.0, 0.0], [0.0, 0.0, 0.0], physicsClientId=self.client_id
-        )
 
         # 4. Reset joints & servo actuator lag state
         self.actuator.reset(
@@ -439,36 +353,32 @@ class LasiusGymEnv(gym.Env):
             rng=self.np_random,
             randomize=self.domain_randomization,
         )
-        for idx, j_idx in enumerate(self.joint_index_list):
-            q_ref = float(self.nominal_standing_angles[idx])
-            p.resetJointState(
-                self.robot_id, j_idx, q_ref, 0.0, physicsClientId=self.client_id
-            )
+        self.backend.reset_robot(
+            pos_com=start_pos,
+            yaw_rad=yaw_noise,
+            joint_angles=self.nominal_standing_angles,
+        )
 
         # Hold standing posture briefly so feet settle cleanly on terrain
         forces, _, kp, kd = self.actuator.get_motor_params()
-        p.setJointMotorControlArray(
-            self.robot_id,
-            self.joint_index_list,
-            p.POSITION_CONTROL,
-            targetPositions=self.nominal_standing_angles.tolist(),
-            forces=forces.tolist(),
-            positionGains=[kp] * 18,
-            velocityGains=[kd] * 18,
-            physicsClientId=self.client_id,
-        )
+        self.backend.set_joint_targets(self.nominal_standing_angles, forces, kp, kd)
         for _ in range(15):
-            p.stepSimulation(physicsClientId=self.client_id)
+            self.backend.step_physics()
+
+        self.backend.sync_viewer()
 
         # Re-sync finite-difference potentiometer memory to settled joint angles
-        true_q = self._read_true_joint_positions()
+        true_q = self.backend.get_joint_positions()
         self.actuator._last_measured_q = true_q.copy()
 
         # Schedule next push perturbation
         self._next_push_step = int(self.np_random.integers(120, 220))
 
-        obs = self._get_observation()
+        pose = self.backend.get_base_pose_and_vel()
+        contacts = self.backend.get_foot_contacts()
+        obs = self._build_observation(pose, true_q, contacts)
         info = {
+            "engine": self.engine,
             "command": self.current_cmd.copy(),
             "terrain_mode": active_terrain.value,
             "difficulty": self.terrain_difficulty,
@@ -485,28 +395,12 @@ class LasiusGymEnv(gym.Env):
 
         self._next_push_step = self.step_count + int(self.np_random.integers(150, 260))
 
-        # Scale impulse gently with difficulty (minimum baseline push if difficulty == 0)
         strength = 0.35 + 0.65 * self.terrain_difficulty
-        lin_vel, ang_vel = p.getBaseVelocity(
-            self.robot_id, physicsClientId=self.client_id
-        )
         push_dir = float(self.np_random.uniform(0.0, 2.0 * math.pi))
         dv_xy = float(self.np_random.uniform(0.05, 0.14)) * strength
         dw_xy = float(self.np_random.uniform(-0.25, 0.25)) * strength
 
-        new_lin = [
-            lin_vel[0] + dv_xy * math.cos(push_dir),
-            lin_vel[1] + dv_xy * math.sin(push_dir),
-            lin_vel[2],
-        ]
-        new_ang = [
-            ang_vel[0] + dw_xy,
-            ang_vel[1] - dw_xy * 0.5,
-            ang_vel[2],
-        ]
-        p.resetBaseVelocity(
-            self.robot_id, new_lin, new_ang, physicsClientId=self.client_id
-        )
+        self.backend.apply_push(dv_xy=dv_xy, push_dir=push_dir, dw_xy=dw_xy)
         return True
 
     def step(
@@ -523,13 +417,12 @@ class LasiusGymEnv(gym.Env):
         ):
             self._sample_command(immediate=False)
 
-        # 1. Compute target joint angles (URDF radians)
+        # 1. Compute target joint angles (URDF/MJCF radians)
         if self.action_mode == "residual":
             coords = self.gait.tick()
             nominal_angles = self._coords_to_urdf_angles(coords)
             target_angles = nominal_angles + action * self.residual_joint_limit
         else:
-            # Direct joint control relative to neutral standing posture
             self.gait.tick()
             target_angles = self.nominal_standing_angles + action * 0.40
 
@@ -538,40 +431,34 @@ class LasiusGymEnv(gym.Env):
 
         # 3. Sub-step physics at 250 Hz with realistic servo lag & torque limits
         forces, _, kp, kd = self.actuator.get_motor_params()
-        forces_list = forces.tolist()
-        kp_list = [kp] * 18
-        kd_list = [kd] * 18
-
         for _ in range(self.substeps):
             filtered_targets = self.actuator.step_substep(
                 target_angles, self.physics_dt
             )
-            p.setJointMotorControlArray(
-                self.robot_id,
-                self.joint_index_list,
-                p.POSITION_CONTROL,
-                targetPositions=filtered_targets.tolist(),
-                forces=forces_list,
-                positionGains=kp_list,
-                velocityGains=kd_list,
-                physicsClientId=self.client_id,
-            )
-            p.stepSimulation(physicsClientId=self.client_id)
+            self.backend.set_joint_targets(filtered_targets, forces, kp, kd)
+            self.backend.step_physics()
 
-        # 4. Read updated observations (real-sensor-faithful)
-        obs = self._get_observation()
+        self.backend.sync_viewer()
 
-        # 5. Compute reward, termination & truncation
-        terminated, term_info = self._check_termination()
-        reward, reward_info = self._compute_reward(action, terminated=terminated)
+        # 4. Read physics snapshot once and construct observation, termination, reward
+        pose = self.backend.get_base_pose_and_vel()
+        true_q = self.backend.get_joint_positions()
+        contacts = self.backend.get_foot_contacts()
+
+        obs = self._build_observation(pose, true_q, contacts)
+        terminated, term_info = self._check_termination(pose)
+        reward, reward_info = self._compute_reward(
+            action, pose=pose, contacts=contacts, terminated=terminated
+        )
         truncated = self.step_count >= self.max_episode_steps
 
         self.prev_action = action.copy()
 
         info = {
+            "engine": self.engine,
             "step": self.step_count,
             "command": self.current_cmd.copy(),
-            "terrain_mode": self.terrain.active_mode.value,
+            "terrain_mode": self.backend.active_terrain_mode.value,
             "difficulty": self.terrain_difficulty,
             "pushed": pushed,
             **reward_info,
@@ -580,89 +467,18 @@ class LasiusGymEnv(gym.Env):
 
         return obs, reward, terminated, truncated, info
 
-    def _read_true_joint_positions(self) -> np.ndarray:
-        """Reads true joint angles (18,) from PyBullet in one batch call."""
-        states = p.getJointStates(
-            self.robot_id, self.joint_index_list, physicsClientId=self.client_id
-        )
-        return np.array([s[0] for s in states], dtype=np.float32)
-
-    def _read_true_joint_velocities(self) -> np.ndarray:
-        """Reads true joint angular velocities (18,) from PyBullet in one batch call."""
-        states = p.getJointStates(
-            self.robot_id, self.joint_index_list, physicsClientId=self.client_id
-        )
-        return np.array([s[1] for s in states], dtype=np.float32)
-
-    def _read_foot_contacts(self) -> np.ndarray:
-        """
-        Reads binary ground contact signals `{0.0, 1.0}` for the 6 Tarsus foot links,
-        matching the 6 Omron D2F-L foot microswitches (`ADS1115 A3`, trigger > 0.4 N).
-        """
-        contacts = np.zeros(6, dtype=np.float32)
-        pts = p.getContactPoints(
-            bodyA=self.robot_id,
-            bodyB=self.terrain.body_id,
-            physicsClientId=self.client_id,
-        )
-        if not pts:
-            return contacts
-
-        # Map PyBullet linkIndexA -> leg index 0..5
-        link_to_leg = {link_idx: i for i, link_idx in enumerate(self.foot_link_indices)}
-        for cp in pts:
-            link_a = cp[3]
-            normal_force = cp[9]
-            if link_a in link_to_leg and normal_force > 0.4:
-                contacts[link_to_leg[link_a]] = 1.0
-        return contacts
-
-    def _read_belly_tof_grid(self, pos: Tuple[float, float, float], rot_matrix: np.ndarray) -> np.ndarray:
-        """
-        Simulates a 3x3 downsampled VL53L5CX belly-mounted ToF distance sensor (meters, clipped [0, 0.30]).
-        Mounted under belly pan at local (-0.0585, 0.0, -0.004) m pointing along base -Z.
-        """
-        origin_local = np.array([-0.0585, 0.0, -0.004], dtype=np.float64)
-        base_pos = np.array(pos, dtype=np.float64)
-        ray_from = []
-        ray_to = []
-        max_range = 0.30
-        angles = (-0.28, 0.0, 0.28)  # ~±16 deg FoV
-        for ax in angles:
-            for ay in angles:
-                d_local = np.array([math.sin(ax), math.sin(ay), -1.0], dtype=np.float64)
-                d_local /= np.linalg.norm(d_local)
-                p0 = base_pos + rot_matrix @ origin_local
-                p1 = p0 + (rot_matrix @ d_local) * max_range
-                ray_from.append(p0.tolist())
-                ray_to.append(p1.tolist())
-
-        results = p.rayTestBatch(ray_from, ray_to, physicsClientId=self.client_id)
-        dists = np.array([r[2] * max_range for r in results], dtype=np.float32)
-        if self.domain_randomization:
-            dists = np.clip(
-                dists + self.np_random.normal(0.0, 0.004, size=9).astype(np.float32),
-                0.0,
-                max_range,
-            )
-        return dists
-
-    def _get_observation(self) -> np.ndarray:
+    def _build_observation(
+        self,
+        pose: BasePoseVel,
+        true_q: np.ndarray,
+        foot_contacts: np.ndarray,
+    ) -> np.ndarray:
         """Constructs the real-sensor-faithful observation vector (71 dims, or 80 with ToF)."""
-        pos, orn = p.getBasePositionAndOrientation(
-            self.robot_id, physicsClientId=self.client_id
-        )
-        _, ang_vel_world = p.getBaseVelocity(
-            self.robot_id, physicsClientId=self.client_id
-        )
-
-        rot_matrix = np.array(
-            p.getMatrixFromQuaternion(orn), dtype=np.float64
-        ).reshape(3, 3)
+        rot_matrix = pose.rot_matrix
 
         # 1. BNO085 IMU: projected gravity (3) + angular velocity in base frame (3)
         proj_gravity = (rot_matrix.T @ np.array([0.0, 0.0, -1.0])).astype(np.float32)
-        ang_vel_base = (rot_matrix.T @ np.array(ang_vel_world)).astype(np.float32)
+        ang_vel_base = (rot_matrix.T @ pose.ang_vel_world).astype(np.float32)
 
         if self.domain_randomization:
             proj_gravity += self.np_random.normal(0.0, 0.015, size=3).astype(np.float32)
@@ -672,7 +488,6 @@ class LasiusGymEnv(gym.Env):
             ang_vel_base += self.np_random.normal(0.0, 0.04, size=3).astype(np.float32)
 
         # 2. ADS1115 Servo Potentiometers: measured joint offsets (18) + estimated velocities (18)
-        true_q = self._read_true_joint_positions()
         meas_q, est_q_dot = self.actuator.measure_joints(
             true_positions=true_q,
             dt_control=self.dt,
@@ -681,10 +496,7 @@ class LasiusGymEnv(gym.Env):
         )
         joint_pos_diff = meas_q - self.nominal_standing_angles
 
-        # 3. Tarsus Foot Microswitches (6)
-        foot_contacts = self._read_foot_contacts()
-
-        # 4. OmniGait Phase Encoding (2)
+        # 3. OmniGait Phase Encoding (2)
         phase_rad = 2.0 * math.pi * float(self.gait.phase)
         gait_phase = np.array(
             [math.sin(phase_rad), math.cos(phase_rad)], dtype=np.float32
@@ -701,27 +513,31 @@ class LasiusGymEnv(gym.Env):
             self.prev_action.astype(np.float32),
         ]
         if self.use_tof_grid:
-            parts.append(self._read_belly_tof_grid(pos, rot_matrix))
+            dists = self.backend.raycast_belly_tof(pose.pos_com, rot_matrix, max_range=0.30)
+            if self.domain_randomization:
+                dists = np.clip(
+                    dists + self.np_random.normal(0.0, 0.004, size=9).astype(np.float32),
+                    0.0,
+                    0.30,
+                )
+            parts.append(dists)
 
         return np.concatenate(parts).astype(np.float32)
 
     def _compute_reward(
-        self, action: np.ndarray, terminated: bool = False
+        self,
+        action: np.ndarray,
+        pose: BasePoseVel,
+        contacts: np.ndarray,
+        terminated: bool = False,
     ) -> Tuple[float, Dict[str, float]]:
-        """Calculates multi-objective locomotion reward using privileged PyBullet ground truth."""
-        pos, orn = p.getBasePositionAndOrientation(
-            self.robot_id, physicsClientId=self.client_id
-        )
-        rpy = p.getEulerFromQuaternion(orn)
-        lin_vel_world, ang_vel_world = p.getBaseVelocity(
-            self.robot_id, physicsClientId=self.client_id
-        )
+        """Calculates multi-objective locomotion reward using privileged ground truth."""
+        pos = pose.pos_com
+        rpy = pose.rpy
+        rot_matrix = pose.rot_matrix
 
-        rot_matrix = np.array(
-            p.getMatrixFromQuaternion(orn), dtype=np.float64
-        ).reshape(3, 3)
-        lin_vel_base = rot_matrix.T @ np.array(lin_vel_world)
-        ang_vel_base = rot_matrix.T @ np.array(ang_vel_world)
+        lin_vel_base = rot_matrix.T @ pose.lin_vel_world
+        ang_vel_base = rot_matrix.T @ pose.ang_vel_world
 
         # 1. Linear velocity tracking calibrated to Lasius v2 speed envelope (sigma = 0.05 m/s)
         cmd_vx, cmd_vy, cmd_wz = self.current_cmd
@@ -737,8 +553,8 @@ class LasiusGymEnv(gym.Env):
         r_upright = math.exp(-tilt_sq / 0.04)
 
         # 4. Relative height clearance above local terrain surface (target 0.093 m)
-        ground_z = self.terrain.get_height(pos[0], pos[1])
-        z_rel = pos[2] - ground_z
+        ground_z = self.backend.get_terrain_height(float(pos[0]), float(pos[1]))
+        z_rel = float(pos[2]) - ground_z
         z_err_sq = (z_rel - TARGET_CLEARANCE_M) ** 2
         r_height = math.exp(-z_err_sq / 0.001)
 
@@ -747,7 +563,7 @@ class LasiusGymEnv(gym.Env):
         rp_rate_sq = float(ang_vel_base[0] ** 2 + ang_vel_base[1] ** 2)
         action_diff_sq = float(np.sum((action - self.prev_action) ** 2))
         action_norm_sq = float(np.sum(action ** 2))
-        true_q_dot = self._read_true_joint_velocities()
+        true_q_dot = self.backend.get_joint_velocities()
         joint_vel_sq = float(np.sum(true_q_dot ** 2))
 
         total_reward = (
@@ -765,7 +581,6 @@ class LasiusGymEnv(gym.Env):
         if terminated:
             total_reward -= 5.0
 
-        contacts = self._read_foot_contacts()
         reward_breakdown = {
             "reward_total": float(total_reward),
             "reward_lin": float(r_lin),
@@ -783,15 +598,13 @@ class LasiusGymEnv(gym.Env):
         }
         return float(total_reward), reward_breakdown
 
-    def _check_termination(self) -> Tuple[bool, Dict[str, bool]]:
+    def _check_termination(self, pose: BasePoseVel) -> Tuple[bool, Dict[str, bool]]:
         """Checks whether robot belly collapsed onto local terrain or flipped over."""
-        pos, orn = p.getBasePositionAndOrientation(
-            self.robot_id, physicsClientId=self.client_id
-        )
-        rpy = p.getEulerFromQuaternion(orn)
+        pos = pose.pos_com
+        rpy = pose.rpy
 
-        ground_z = self.terrain.get_height(pos[0], pos[1])
-        z_rel = pos[2] - ground_z
+        ground_z = self.backend.get_terrain_height(float(pos[0]), float(pos[1]))
+        z_rel = float(pos[2]) - ground_z
 
         chassis_drop = z_rel < DROP_TERMINATION_CLEARANCE_M
         excessive_tilt = (
@@ -808,40 +621,10 @@ class LasiusGymEnv(gym.Env):
     def render(self):
         """Renders RGB frames when `render_mode='rgb_array'`."""
         if self.render_mode == "rgb_array":
-            pos, _ = p.getBasePositionAndOrientation(
-                self.robot_id, physicsClientId=self.client_id
-            )
-            view_matrix = p.computeViewMatrixFromYawPitchRoll(
-                cameraTargetPosition=pos,
-                distance=0.6,
-                yaw=45,
-                pitch=-30,
-                roll=0,
-                upAxisIndex=2,
-                physicsClientId=self.client_id,
-            )
-            proj_matrix = p.computeProjectionMatrixFOV(
-                fov=60,
-                aspect=1.0,
-                nearVal=0.1,
-                farVal=2.0,
-                physicsClientId=self.client_id,
-            )
-            (_, _, px, _, _) = p.getCameraImage(
-                width=320,
-                height=320,
-                viewMatrix=view_matrix,
-                projectionMatrix=proj_matrix,
-                renderer=p.ER_BULLET_HARDWARE_OPENGL,
-                physicsClientId=self.client_id,
-            )
-            rgb_array = np.array(px, dtype=np.uint8).reshape((320, 320, 4))[:, :, :3]
-            return rgb_array
+            return self.backend.render_rgb(width=320, height=320)
         return None
 
     def close(self) -> None:
-        """Disconnects PyBullet physics client."""
-        if self.client_id >= 0 and p is not None:
-            if p.isConnected(physicsClientId=self.client_id):
-                p.disconnect(physicsClientId=self.client_id)
-            self.client_id = -1
+        """Releases active physics backend resources."""
+        if hasattr(self, "backend") and self.backend is not None:
+            self.backend.close()

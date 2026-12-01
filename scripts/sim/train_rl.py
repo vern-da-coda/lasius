@@ -4,8 +4,8 @@ Lasius Hexapod v2 Sim-to-Real PPO Trainer (`scripts/sim/train_rl.py`).
 
 Purpose & Role:
     Trains Sim-to-Real locomotion policies for the 18-DOF Lasius v2 Hexapod
-    (`body_assembly.FCStd` URDF — chassis + 6 legs, no head/gaster) using
-    Proximal Policy Optimization (PPO) via Stable-Baselines3 and PyBullet.
+    (`body_assembly.FCStd` — PyBullet URDF or MuJoCo MJCF, no head/gaster) using
+    Proximal Policy Optimization (PPO) via Stable-Baselines3.
 
     Key Sim-to-Real Features:
     - Realistic Reely NR-645 MG BB servo dynamics (tau=75ms lag, 350 deg/s, ~1.1 Nm)
@@ -17,8 +17,9 @@ Purpose & Role:
 
 Usage:
     python3 scripts/sim/train_rl.py
-    python3 scripts/sim/train_rl.py --timesteps 400000 --terrain mixed --curriculum
-    python3 scripts/sim/train_rl.py --timesteps 200000 --terrain flat --no-curriculum
+    python3 scripts/sim/train_rl.py --engine mujoco --timesteps 400000 --terrain mixed
+    python3 scripts/sim/train_rl.py --engine mujoco --render --n-envs 1 --render-realtime
+    python3 scripts/sim/train_rl.py --engine mujoco --render-eval --eval-freq 20000 --eval-episodes 2
 """
 
 from __future__ import annotations
@@ -28,11 +29,13 @@ from datetime import datetime, timezone
 import json
 from pathlib import Path
 import sys
-from typing import Callable
+import time
+from typing import Callable, Optional
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(REPO_ROOT / "software/lasius-core/src"))
 
+import gymnasium as gym
 import numpy as np
 from stable_baselines3 import PPO
 from stable_baselines3.common.callbacks import (
@@ -59,7 +62,37 @@ def linear_schedule(initial_value: float, final_value: float) -> Callable[[float
     return _func
 
 
+class RenderPacingWrapper(gym.Wrapper):
+    """
+    Throttles a visible (`render_mode='human'`) environment to a target wall-clock
+    speed multiplier (e.g., `1.0` = 50 Hz realtime, `2.0` = 2x fast-forward, `0.0` = unthrottled).
+    """
+
+    def __init__(self, env: gym.Env, speed: float = 1.0):
+        super().__init__(env)
+        self.speed = float(speed)
+        self._last_step_t: Optional[float] = None
+
+    def reset(self, **kwargs):
+        self._last_step_t = time.perf_counter()
+        return self.env.reset(**kwargs)
+
+    def step(self, action):
+        obs, reward, terminated, truncated, info = self.env.step(action)
+        if self.speed > 0.0:
+            control_freq = float(getattr(self.env.unwrapped, "control_freq", 50.0))
+            target_dt = 1.0 / (control_freq * self.speed)
+            now = time.perf_counter()
+            if self._last_step_t is not None:
+                remaining = target_dt - (now - self._last_step_t)
+                if remaining > 0.0:
+                    time.sleep(remaining)
+            self._last_step_t = time.perf_counter()
+        return obs, reward, terminated, truncated, info
+
+
 def make_env_fn(
+    engine: str,
     action_mode: str,
     terrain: str,
     difficulty: float,
@@ -71,9 +104,13 @@ def make_env_fn(
     seed: int,
     rank: int,
     fixed_command=None,
+    render_mode: Optional[str] = None,
+    render_speed: float = 0.0,
 ):
     def _init():
         env = LasiusGymEnv(
+            engine=engine,
+            render_mode=render_mode,
             action_mode=action_mode,
             terrain_type=terrain,
             terrain_difficulty=difficulty,
@@ -84,6 +121,8 @@ def make_env_fn(
             max_episode_steps=max_episode_steps,
             fixed_command=fixed_command,
         )
+        if render_mode == "human" and render_speed > 0.0:
+            env = RenderPacingWrapper(env, speed=render_speed)
         env = Monitor(env)
         env.reset(seed=seed + rank)
         return env
@@ -203,6 +242,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(
         description="Train Lasius v2 Sim-to-Real Hexapod Locomotion Policy with PPO"
     )
+    parser.add_argument("--engine", choices=["pybullet", "mujoco"], default="pybullet", help="Physics engine backend (default: pybullet)")
     parser.add_argument("--timesteps", type=int, default=400_000, help="Total training timesteps (default: 400000)")
     parser.add_argument("--n-envs", type=int, default=4, help="Parallel environments (default: 4)")
     parser.add_argument("--action-mode", choices=["residual", "direct"], default="residual")
@@ -229,6 +269,10 @@ def main() -> None:
     parser.add_argument("--eval-freq", type=int, default=40_000, help="Eval frequency in total env steps (default: 40000)")
     parser.add_argument("--eval-episodes", type=int, default=12, help="Number of fixed-seed eval episodes (default: 12)")
     parser.add_argument("--checkpoint-freq", type=int, default=100_000, help="Checkpoint interval in total env steps (default: 100000)")
+    parser.add_argument("--render", action="store_true", help="Open 3D GUI viewer on training env #0 (runs in main process via DummyVecEnv)")
+    parser.add_argument("--render-eval", action="store_true", help="Keep training headless at full speed and show live 3D viewer during EvalCallback")
+    parser.add_argument("--render-realtime", action="store_true", help="Throttle visible 3D viewer to 1.0x realtime (50 Hz)")
+    parser.add_argument("--render-speed", type=float, default=None, help="Playback speed multiplier for visible viewer (0=max speed, 1.0=realtime, 2.0=2x)")
     parser.add_argument("--save-dir", type=str, default=str(REPO_ROOT / "data/rl_models/v2_sim2real"))
     parser.add_argument("--log-dir", type=str, default=str(REPO_ROOT / "data/rl_logs"))
     parser.add_argument("--run-name", type=str, default="PPO_v2_sim2real")
@@ -246,10 +290,39 @@ def main() -> None:
     realistic_servos = not args.ideal_servos
     eval_difficulty = 0.0 if args.terrain == "flat" else (0.60 if use_curriculum else args.difficulty)
 
+    # Resolve playback speed for visible 3D viewers:
+    # - `--render`: default unthrottled (0.0) unless `--render-realtime` or `--render-speed` given
+    # - `--render-eval`: default 1.0x realtime so periodic eval episodes are comfortable to watch
+    if args.render_speed is not None:
+        train_render_speed = max(0.0, float(args.render_speed))
+        eval_render_speed = max(0.0, float(args.render_speed))
+    elif args.render_realtime:
+        train_render_speed = 1.0
+        eval_render_speed = 1.0
+    else:
+        train_render_speed = 0.0
+        eval_render_speed = 1.0 if args.render_eval else 0.0
+
+    # PyBullet allows only one GUI window per process; if both flags are set on PyBullet, prefer live training GUI
+    render_eval_gui = bool(args.render_eval)
+    if args.render and render_eval_gui and args.engine == "pybullet":
+        print("ℹ️ Hinweis: PyBullet erlaubt nur ein GUI-Fenster pro Prozess — nutze Live-GUI für Training (Eval headless).")
+        render_eval_gui = False
+
+    render_desc = "headless"
+    if args.render and render_eval_gui:
+        render_desc = f"train + eval GUI (speed={train_render_speed or 'max'} / {eval_render_speed or 'max'}x)"
+    elif args.render:
+        render_desc = f"live train GUI (speed={'max' if train_render_speed == 0 else f'{train_render_speed:.1f}x'})"
+    elif render_eval_gui:
+        render_desc = f"headless train + live eval GUI (speed={'max' if eval_render_speed == 0 else f'{eval_render_speed:.1f}x'})"
+
     print("==========================================================")
     print("🤖 Lasius Hexapod v2: Sim-to-Real PPO Training")
     print("==========================================================")
-    print(f"URDF Basis:          body_assembly (v2, ohne Kopf/Gaster)")
+    print(f"Physics Engine:      {args.engine}")
+    print(f"Viewer Mode:         {render_desc}")
+    print(f"Model Basis:         body_assembly (v2, ohne Kopf/Gaster)")
     print(f"Action Mode:         {args.action_mode}")
     print(f"Terrain:             {args.terrain} (start diff={args.difficulty:.2f}, curriculum={use_curriculum})")
     print(f"Realistic Servos:    {realistic_servos} (NR-645: tau=75ms, 350°/s, 1.1 Nm)")
@@ -263,6 +336,7 @@ def main() -> None:
     # Save training metadata so eval_rl.py reproduces the exact environment configuration
     meta = {
         "created_utc": datetime.now(timezone.utc).isoformat(),
+        "engine": args.engine,
         "urdf_basis": "body_assembly_v2_no_head_gaster",
         "action_mode": args.action_mode,
         "terrain": args.terrain,
@@ -280,8 +354,10 @@ def main() -> None:
     (save_dir / "training_meta.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
 
     # 1. Vectorized training environments wrapped in VecNormalize
+    # Keep training env in main process (DummyVecEnv) when `--render` is active for GLFW/OpenGL stability
     train_fns = [
         make_env_fn(
+            engine=args.engine,
             action_mode=args.action_mode,
             terrain=args.terrain,
             difficulty=args.difficulty,
@@ -292,10 +368,16 @@ def main() -> None:
             max_episode_steps=args.max_episode_steps,
             seed=args.seed,
             rank=i,
+            render_mode="human" if (args.render and i == 0) else None,
+            render_speed=train_render_speed if (args.render and i == 0) else 0.0,
         )
         for i in range(args.n_envs)
     ]
-    raw_train_env = DummyVecEnv(train_fns) if args.n_envs == 1 else SubprocVecEnv(train_fns)
+    if args.render and args.n_envs > 1:
+        print(f"ℹ️ Hinweis: --render nutzt DummyVecEnv (Env #0 sichtbar, {args.n_envs - 1} headless) für stabile OpenGL-Darstellung.")
+        print("   Tipp: Für maximales Parallel-Tempo mit Live-Fenster verwende stattdessen --render-eval.\n")
+    use_dummy_vec = (args.n_envs == 1) or args.render
+    raw_train_env = DummyVecEnv(train_fns) if use_dummy_vec else SubprocVecEnv(train_fns)
     vec_env = VecNormalize(
         raw_train_env,
         norm_obs=True,
@@ -308,6 +390,7 @@ def main() -> None:
     # 2. Fixed-difficulty validation environment for apples-to-apples best_model selection
     eval_fn = [
         make_env_fn(
+            engine=args.engine,
             action_mode=args.action_mode,
             terrain=args.terrain,
             difficulty=eval_difficulty,
@@ -318,6 +401,8 @@ def main() -> None:
             max_episode_steps=args.max_episode_steps,
             seed=args.seed + 1000,
             rank=0,
+            render_mode="human" if render_eval_gui else None,
+            render_speed=eval_render_speed if render_eval_gui else 0.0,
         )
     ]
     eval_env = VecNormalize(
@@ -423,7 +508,7 @@ def main() -> None:
     print(f"   Best policy:     {save_dir / 'best_model.zip'}")
     print(f"   VecNormalize:    {final_vecnorm_path}")
     print("\nTo run A/B benchmark (Baseline vs. PPO v2):")
-    print(f"  python3 scripts/sim/eval_rl.py --model {save_dir / 'best_model.zip'} --compare --headless")
+    print(f"  python3 scripts/sim/eval_rl.py --engine {args.engine} --model {save_dir / 'best_model.zip'} --compare --headless")
 
     eval_env.close()
     vec_env.close()

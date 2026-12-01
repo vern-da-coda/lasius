@@ -1,6 +1,6 @@
 """
 Unit tests for Lasius v2 Sim-to-Real Gymnasium Environment, Servo Actuator Model,
-and Procedural Terrain Generator (`lasius.core.sim`).
+Procedural Terrain Generator, and PyBullet / MuJoCo Physics Backends (`lasius.core.sim`).
 """
 
 import math
@@ -12,6 +12,7 @@ try:
     import pybullet
     from lasius.core.sim import (
         ActuatorConfig,
+        HeightfieldGenerator,
         LasiusGymEnv,
         ServoActuatorModel,
         TerrainType,
@@ -23,6 +24,20 @@ try:
 except ImportError:
     RL_AVAILABLE = False
     np = None
+
+try:
+    import mujoco
+
+    MUJOCO_AVAILABLE = True
+except ImportError:
+    MUJOCO_AVAILABLE = False
+    mujoco = None
+
+AVAILABLE_ENGINES = []
+if RL_AVAILABLE:
+    AVAILABLE_ENGINES.append("pybullet")
+if RL_AVAILABLE and MUJOCO_AVAILABLE:
+    AVAILABLE_ENGINES.append("mujoco")
 
 
 @pytest.mark.skipif(not RL_AVAILABLE, reason="Gymnasium or PyBullet not installed")
@@ -80,10 +95,12 @@ class TestServoActuatorModel:
 
 @pytest.mark.skipif(not RL_AVAILABLE, reason="Gymnasium or PyBullet not installed")
 class TestLasiusGymEnv:
-    def test_env_initialization_proprioceptive(self):
-        env = LasiusGymEnv(action_mode="residual", terrain_type="flat")
+    @pytest.mark.parametrize("engine", AVAILABLE_ENGINES)
+    def test_env_initialization_proprioceptive(self, engine):
+        env = LasiusGymEnv(engine=engine, action_mode="residual", terrain_type="flat")
         try:
             # 3 gravity + 3 ang_vel + 18 q_diff + 18 q_dot + 6 contacts + 2 phase + 3 cmd + 18 prev_a = 71
+            assert env.engine == engine
             assert env.observation_space.shape == (71,)
             assert env.action_space.shape == (18,)
             assert np.all(env.action_space.low == -1.0)
@@ -93,24 +110,30 @@ class TestLasiusGymEnv:
         finally:
             env.close()
 
-    def test_env_initialization_with_tof_grid(self):
-        env = LasiusGymEnv(action_mode="residual", use_tof_grid=True)
+    @pytest.mark.parametrize("engine", AVAILABLE_ENGINES)
+    def test_env_initialization_with_tof_grid(self, engine):
+        env = LasiusGymEnv(engine=engine, action_mode="residual", use_tof_grid=True)
         try:
             assert env.observation_space.shape == (80,)
             obs, _ = env.reset(seed=7)
             assert obs.shape == (80,)
             assert np.all(np.isfinite(obs))
+            # Flat floor distance under belly should be realistic (~0.06..0.12 m)
+            tof = obs[71:80]
+            assert np.all((tof > 0.04) & (tof < 0.20)), f"{engine} ToF out of range: {tof}"
         finally:
             env.close()
 
-    def test_reset_and_foot_contacts(self):
-        env = LasiusGymEnv(action_mode="residual", terrain_type="flat")
+    @pytest.mark.parametrize("engine", AVAILABLE_ENGINES)
+    def test_reset_and_foot_contacts(self, engine):
+        env = LasiusGymEnv(engine=engine, action_mode="residual", terrain_type="flat")
         try:
             obs, info = env.reset(seed=42)
             assert isinstance(obs, np.ndarray)
             assert obs.shape == (71,)
             assert obs.dtype == np.float32
             assert np.all(np.isfinite(obs))
+            assert info["engine"] == engine
             assert "command" in info
             assert info["command"].shape == (3,)
             # Standing on flat ground should register >= 4 settled foot contacts
@@ -119,9 +142,11 @@ class TestLasiusGymEnv:
         finally:
             env.close()
 
-    def test_step_residual_and_direct_modes(self):
+    @pytest.mark.parametrize("engine", AVAILABLE_ENGINES)
+    def test_step_residual_and_direct_modes(self, engine):
         for mode in ("residual", "direct"):
             env = LasiusGymEnv(
+                engine=engine,
                 action_mode=mode,
                 fixed_command=(0.06, 0.0, 0.0),
                 terrain_type="flat",
@@ -135,6 +160,7 @@ class TestLasiusGymEnv:
                 assert isinstance(reward, float)
                 assert isinstance(terminated, bool)
                 assert isinstance(truncated, bool)
+                assert step_info["engine"] == engine
                 assert step_info["step"] == 1
                 assert "reward_lin" in step_info
                 assert "z_rel" in step_info
@@ -142,9 +168,11 @@ class TestLasiusGymEnv:
             finally:
                 env.close()
 
+    @pytest.mark.parametrize("engine", AVAILABLE_ENGINES)
     @pytest.mark.parametrize("terrain_mode", ["rough", "slopes", "steps", "mixed"])
-    def test_uneven_terrain_and_curriculum(self, terrain_mode):
+    def test_uneven_terrain_and_curriculum(self, engine, terrain_mode):
         env = LasiusGymEnv(
+            engine=engine,
             action_mode="residual",
             terrain_type=terrain_mode,
             terrain_difficulty=0.5,
@@ -171,7 +199,8 @@ class TestLasiusGymEnv:
         finally:
             env.close()
 
-    def test_velocity_sign_conventions_baseline(self):
+    @pytest.mark.parametrize("engine", AVAILABLE_ENGINES)
+    def test_velocity_sign_conventions_baseline(self, engine):
         """Verifies that +cmd_vx moves +X, +cmd_vy moves +Y (left), and +cmd_wz turns +Z (CCW)."""
         checks = [
             ((0.06, 0.0, 0.0), "vx_base", 0.015),
@@ -180,6 +209,7 @@ class TestLasiusGymEnv:
         ]
         for cmd, metric_key, min_expected in checks:
             env = LasiusGymEnv(
+                engine=engine,
                 action_mode="residual",
                 terrain_type="flat",
                 fixed_command=cmd,
@@ -195,14 +225,14 @@ class TestLasiusGymEnv:
                     if step >= 25:
                         vals.append(sinfo[metric_key])
                 assert float(np.mean(vals)) > min_expected, (
-                    f"Command {cmd} produced mean {metric_key}={np.mean(vals):.4f} "
+                    f"[{engine}] Command {cmd} produced mean {metric_key}={np.mean(vals):.4f} "
                     f"(expected > {min_expected})"
                 )
             finally:
                 env.close()
 
     @pytest.mark.parametrize("terrain_mode", ["rough", "slopes", "steps"])
-    def test_heightfield_raycast_matches_get_height(self, terrain_mode):
+    def test_heightfield_raycast_matches_get_height_pybullet(self, terrain_mode):
         """Verifies PyBullet heightfield collision Z matches `TerrainGenerator.get_height` (< 2 mm)."""
         from lasius.core.sim.terrain import TerrainGenerator
 
@@ -218,7 +248,72 @@ class TestLasiusGymEnv:
                     hit_z = ray[3][2]
                     pred_z = tg.get_height(x, y)
                     assert abs(hit_z - pred_z) < 0.002, (
-                        f"{terrain_mode} at ({x},{y}): ray_z={hit_z:.4f} vs get_height={pred_z:.4f}"
+                        f"PyBullet {terrain_mode} at ({x},{y}): ray_z={hit_z:.4f} vs get_height={pred_z:.4f}"
                     )
         finally:
             pybullet.disconnect(cid)
+
+    @pytest.mark.skipif(not MUJOCO_AVAILABLE, reason="MuJoCo not installed")
+    @pytest.mark.parametrize("terrain_mode", ["rough", "slopes", "steps"])
+    def test_heightfield_raycast_matches_get_height_mujoco(self, terrain_mode):
+        """Verifies MuJoCo heightfield collision Z matches `HeightfieldGenerator.get_height` (< 2 mm)."""
+        from lasius.core.sim.backends import MuJoCoBackend
+        from lasius.core.sim.gym_env import DEFAULT_MJCF_PATH, FOOT_LINK_NAMES
+
+        backend = MuJoCoBackend(
+            model_path=DEFAULT_MJCF_PATH,
+            joint_names=JOINT_NAMES,
+            foot_link_names=FOOT_LINK_NAMES,
+            terrain_type=TerrainType(terrain_mode),
+        )
+        try:
+            rng = np.random.default_rng(77)
+            backend.reset_terrain(difficulty=1.0, rng=rng, lateral_friction=1.2)
+            mujoco.mj_forward(backend.model, backend.data)
+            geomid = np.zeros(1, dtype=np.int32)
+            gg = np.array([1, 0, 0, 0, 0, 0], dtype=np.uint8)
+            for x in (-0.6, -0.2, 0.0, 0.2, 0.6):
+                for y in (-0.6, 0.0, 0.6):
+                    dist = mujoco.mj_ray(
+                        backend.model,
+                        backend.data,
+                        np.array([x, y, 2.0], dtype=np.float64),
+                        np.array([0.0, 0.0, -1.0], dtype=np.float64),
+                        gg,
+                        1,
+                        -1,
+                        geomid,
+                    )
+                    assert geomid[0] == backend.ground_geom_id
+                    hit_z = 2.0 - float(dist)
+                    pred_z = backend.get_terrain_height(x, y)
+                    assert abs(hit_z - pred_z) < 0.002, (
+                        f"MuJoCo {terrain_mode} at ({x},{y}): ray_z={hit_z:.4f} vs get_height={pred_z:.4f}"
+                    )
+        finally:
+            backend.close()
+
+    @pytest.mark.skipif(not MUJOCO_AVAILABLE, reason="MuJoCo not installed")
+    def test_cross_engine_standing_clearance_parity(self):
+        """Verifies PyBullet and MuJoCo report matching standing CoM clearance (within 5 mm)."""
+        clearances = {}
+        for engine in ("pybullet", "mujoco"):
+            env = LasiusGymEnv(
+                engine=engine,
+                action_mode="residual",
+                terrain_type="flat",
+                fixed_command=(0.0, 0.0, 0.0),
+                realistic_servos=True,
+            )
+            try:
+                env.reset(seed=42)
+                for _ in range(25):
+                    _, _, terminated, _, sinfo = env.step(np.zeros(18, dtype=np.float32))
+                    assert not terminated
+                clearances[engine] = sinfo["z_rel"]
+            finally:
+                env.close()
+
+        assert abs(clearances["pybullet"] - clearances["mujoco"]) < 0.005, (
+            f"Standing clearance mismatch: {clearances}"
+        )

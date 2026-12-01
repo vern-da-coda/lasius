@@ -1,14 +1,14 @@
 """
-Procedural PyBullet Terrain Generator (`lasius.core.sim.terrain`).
+Procedural Terrain Generator (`lasius.core.sim.terrain`).
 
 Purpose & Role:
-    Generates flat, rough, sloped, stepped, or mixed terrains in PyBullet using
-    reusable `GEOM_HEIGHTFIELD` collision shapes (in-place updates via
-    `replaceHeightfieldIndex` to prevent memory leaks across thousands of RL
-    episodes) and provides fast O(1) bilinear ground-height queries for:
-    - Safe robot spawning above local terrain surface
-    - Relative belly-clearance reward calculation on hills/ramps/steps
-    - Progressive Curriculum Learning via `difficulty in [0.0, 1.0]`.
+    Provides an engine-agnostic pure-NumPy heightfield generator (`HeightfieldGenerator`)
+    supporting flat, rough, sloped, stepped, and mixed terrains with progressive
+    Curriculum Learning (`difficulty in [0.0, 1.0]`) and fast O(1) bilinear ground-height
+    queries (`get_height`, `get_local_max_height`).
+
+    Also preserves `TerrainGenerator` (PyBullet `GEOM_HEIGHTFIELD` wrapper with
+    in-place `replaceHeightfieldIndex` updates) for full backwards compatibility.
 """
 
 from __future__ import annotations
@@ -34,31 +34,23 @@ class TerrainType(str, Enum):
     MIXED = "mixed"
 
 
-class TerrainGenerator:
+class HeightfieldGenerator:
     """
-    Manages the PyBullet ground body and local height queries.
+    Engine-agnostic procedural elevation grid generator (pure NumPy).
 
-    For `TerrainType.FLAT`, loads the lightweight `plane.urdf`.
-    For uneven terrain modes (`rough`, `slopes`, `steps`, `mixed`), maintains a
-    persistent heightfield shape centered at world `(0, 0)` and updates its
-    elevation grid in-place on `reset()` without reallocating physics shapes.
+    Shared by both PyBullet (`TerrainGenerator`) and MuJoCo (`MuJoCoBackend`) so
+    both physics engines evaluate the exact same terrain geometry for a given seed.
     """
 
     def __init__(
         self,
-        client_id: int,
         terrain_type: TerrainType | str = TerrainType.FLAT,
         grid_size: int = 81,
         cell_size_m: float = 0.04,
         max_rough_amplitude_m: float = 0.032,
         max_slope_deg: float = 11.0,
         max_step_height_m: float = 0.022,
-        lateral_friction: float = 1.2,
     ):
-        if p is None:
-            raise ImportError("PyBullet is required for TerrainGenerator.")
-
-        self.client_id = client_id
         self.terrain_type = (
             TerrainType(terrain_type)
             if isinstance(terrain_type, str)
@@ -72,10 +64,7 @@ class TerrainGenerator:
         self.max_rough_amplitude_m = float(max_rough_amplitude_m)
         self.max_slope_deg = float(max_slope_deg)
         self.max_step_height_m = float(max_step_height_m)
-        self.lateral_friction = float(lateral_friction)
 
-        self.body_id: int = -1
-        self.shape_id: int = -1
         self.active_mode: TerrainType = self.terrain_type
         self.current_difficulty: float = 0.0
 
@@ -88,70 +77,18 @@ class TerrainGenerator:
         )
         self._grid_x, self._grid_y = np.meshgrid(coords, coords)  # shape (rows, cols)
 
-        self._build_initial_ground()
-
-    def _build_initial_ground(self) -> None:
-        """Creates either `plane.urdf` (flat) or the initial reusable heightfield body."""
-        if self.terrain_type == TerrainType.FLAT:
-            self.body_id = p.loadURDF("plane.urdf", physicsClientId=self.client_id)
-            self.set_friction(self.lateral_friction)
-            return
-
-        # Create reusable heightfield body initialized to flat zeros
-        self.heights.fill(0.0)
-        self.shape_id = p.createCollisionShape(
-            shapeType=p.GEOM_HEIGHTFIELD,
-            meshScale=[self.cell_size_m, self.cell_size_m, 1.0],
-            heightfieldTextureScaling=(self.grid_size - 1) / 2.0,
-            heightfieldData=self.heights.ravel().tolist(),
-            numHeightfieldRows=self.grid_size,
-            numHeightfieldColumns=self.grid_size,
-            physicsClientId=self.client_id,
-        )
-        self.body_id = p.createMultiBody(
-            baseMass=0.0,
-            baseCollisionShapeIndex=self.shape_id,
-            basePosition=[0.0, 0.0, 0.0],
-            physicsClientId=self.client_id,
-        )
-        p.changeVisualShape(
-            self.body_id,
-            -1,
-            rgbaColor=[0.42, 0.45, 0.40, 1.0],
-            physicsClientId=self.client_id,
-        )
-        self.set_friction(self.lateral_friction)
-
-    def set_friction(self, lateral_friction: float) -> None:
-        """Updates ground Coulomb friction."""
-        self.lateral_friction = float(lateral_friction)
-        if self.body_id >= 0:
-            p.changeDynamics(
-                self.body_id,
-                -1,
-                lateralFriction=self.lateral_friction,
-                physicsClientId=self.client_id,
-            )
-
-    def reset(
-        self,
-        difficulty: float,
-        rng: np.random.Generator,
-        lateral_friction: Optional[float] = None,
-    ) -> TerrainType:
+    def generate(self, difficulty: float, rng: np.random.Generator) -> TerrainType:
         """
-        Regenerates the terrain surface for a new episode at the given difficulty [0, 1].
+        Regenerates `self.heights` in-place for a new episode at `difficulty in [0, 1]`.
 
         Returns:
             The concrete `TerrainType` active for this episode.
         """
         self.current_difficulty = float(np.clip(difficulty, 0.0, 1.0))
 
-        if lateral_friction is not None:
-            self.set_friction(lateral_friction)
-
         if self.terrain_type == TerrainType.FLAT:
             self.active_mode = TerrainType.FLAT
+            self.heights.fill(0.0)
             return self.active_mode
 
         # Choose active sub-mode for mixed terrain
@@ -188,28 +125,6 @@ class TerrainGenerator:
             raw_h = raw_h * blend
 
         self.heights = raw_h.astype(np.float32)
-
-        # Update PyBullet heightfield in-place.
-        # Because the initial heightfield was created centered at z=0 with
-        # zero heights, `replaceHeightfieldIndex` keeps the local frame origin
-        # at z=0 so `basePosition = [0, 0, 0]` aligns the physical collision
-        # surface directly with world elevation `self.heights[r, c]`.
-        self.shape_id = p.createCollisionShape(
-            shapeType=p.GEOM_HEIGHTFIELD,
-            meshScale=[self.cell_size_m, self.cell_size_m, 1.0],
-            heightfieldTextureScaling=(self.grid_size - 1) / 2.0,
-            heightfieldData=self.heights.ravel().tolist(),
-            numHeightfieldRows=self.grid_size,
-            numHeightfieldColumns=self.grid_size,
-            replaceHeightfieldIndex=self.shape_id,
-            physicsClientId=self.client_id,
-        )
-        p.resetBasePositionAndOrientation(
-            self.body_id,
-            [0.0, 0.0, 0.0],
-            [0.0, 0.0, 0.0, 1.0],
-            physicsClientId=self.client_id,
-        )
         return self.active_mode
 
     def _generate_rough(
@@ -313,3 +228,121 @@ class TerrainGenerator:
             if z_pt > max_z:
                 max_z = z_pt
         return max_z
+
+
+class TerrainGenerator(HeightfieldGenerator):
+    """
+    PyBullet terrain adapter wrapping `HeightfieldGenerator`.
+
+    For `TerrainType.FLAT`, loads the lightweight `plane.urdf`.
+    For uneven terrain modes (`rough`, `slopes`, `steps`, `mixed`), maintains a
+    persistent heightfield shape centered at world `(0, 0)` and updates its
+    elevation grid in-place on `reset()` without reallocating physics shapes.
+    """
+
+    def __init__(
+        self,
+        client_id: int,
+        terrain_type: TerrainType | str = TerrainType.FLAT,
+        grid_size: int = 81,
+        cell_size_m: float = 0.04,
+        max_rough_amplitude_m: float = 0.032,
+        max_slope_deg: float = 11.0,
+        max_step_height_m: float = 0.022,
+        lateral_friction: float = 1.2,
+    ):
+        if p is None:
+            raise ImportError("PyBullet is required for TerrainGenerator.")
+
+        super().__init__(
+            terrain_type=terrain_type,
+            grid_size=grid_size,
+            cell_size_m=cell_size_m,
+            max_rough_amplitude_m=max_rough_amplitude_m,
+            max_slope_deg=max_slope_deg,
+            max_step_height_m=max_step_height_m,
+        )
+        self.client_id = client_id
+        self.lateral_friction = float(lateral_friction)
+        self.body_id: int = -1
+        self.shape_id: int = -1
+
+        self._build_initial_ground()
+
+    def _build_initial_ground(self) -> None:
+        """Creates either `plane.urdf` (flat) or the initial reusable heightfield body."""
+        if self.terrain_type == TerrainType.FLAT:
+            self.body_id = p.loadURDF("plane.urdf", physicsClientId=self.client_id)
+            self.set_friction(self.lateral_friction)
+            return
+
+        # Create reusable heightfield body initialized to flat zeros
+        self.heights.fill(0.0)
+        self.shape_id = p.createCollisionShape(
+            shapeType=p.GEOM_HEIGHTFIELD,
+            meshScale=[self.cell_size_m, self.cell_size_m, 1.0],
+            heightfieldTextureScaling=(self.grid_size - 1) / 2.0,
+            heightfieldData=self.heights.ravel().tolist(),
+            numHeightfieldRows=self.grid_size,
+            numHeightfieldColumns=self.grid_size,
+            physicsClientId=self.client_id,
+        )
+        self.body_id = p.createMultiBody(
+            baseMass=0.0,
+            baseCollisionShapeIndex=self.shape_id,
+            basePosition=[0.0, 0.0, 0.0],
+            physicsClientId=self.client_id,
+        )
+        p.changeVisualShape(
+            self.body_id,
+            -1,
+            rgbaColor=[0.42, 0.45, 0.40, 1.0],
+            physicsClientId=self.client_id,
+        )
+        self.set_friction(self.lateral_friction)
+
+    def set_friction(self, lateral_friction: float) -> None:
+        """Updates ground Coulomb friction."""
+        self.lateral_friction = float(lateral_friction)
+        if self.body_id >= 0:
+            p.changeDynamics(
+                self.body_id,
+                -1,
+                lateralFriction=self.lateral_friction,
+                physicsClientId=self.client_id,
+            )
+
+    def reset(
+        self,
+        difficulty: float,
+        rng: np.random.Generator,
+        lateral_friction: Optional[float] = None,
+    ) -> TerrainType:
+        """
+        Regenerates the terrain surface for a new episode at the given difficulty [0, 1].
+        """
+        if lateral_friction is not None:
+            self.set_friction(lateral_friction)
+
+        mode = self.generate(difficulty=difficulty, rng=rng)
+        if self.terrain_type == TerrainType.FLAT:
+            return mode
+
+        # Update PyBullet heightfield in-place.
+        self.shape_id = p.createCollisionShape(
+            shapeType=p.GEOM_HEIGHTFIELD,
+            meshScale=[self.cell_size_m, self.cell_size_m, 1.0],
+            heightfieldTextureScaling=(self.grid_size - 1) / 2.0,
+            heightfieldData=self.heights.ravel().tolist(),
+            numHeightfieldRows=self.grid_size,
+            numHeightfieldColumns=self.grid_size,
+            replaceHeightfieldIndex=self.shape_id,
+            physicsClientId=self.client_id,
+        )
+        p.resetBasePositionAndOrientation(
+            self.body_id,
+            [0.0, 0.0, 0.0],
+            [0.0, 0.0, 0.0, 1.0],
+            physicsClientId=self.client_id,
+        )
+        return mode
