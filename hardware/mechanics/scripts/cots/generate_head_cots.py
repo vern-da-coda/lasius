@@ -3,10 +3,15 @@
 Generate COTS Models for Lasius Head Assembly (FreeCAD 1.1+)
 ============================================================
 Components:
-  1. TowerPro MG90S Micro Servo (cots/servo_mg90s.FCStd)
+  1. TowerPro MG90S Micro Servo (cots/servo_mg90s.FCStd)              [Legacy]
   2. Raspberry Pi Camera Module 3 (cots/rpi_camera_v3.FCStd)
-  3. MG90S Single-Arm Servo Horn R=15 mm (cots/servo_mg90s_horn.FCStd)
-  4. M2 RC Ball-Link Pushrod L=43.81 mm (cots/pushrod_m2_ball_link.FCStd)
+  3. MG90S Single-Arm Servo Horn R=15 mm (cots/servo_mg90s_horn.FCStd) [Legacy]
+  4. M2 RC Ball-Link Pushrod (cots/pushrod_m2_ball_link.FCStd)         [Legacy]
+  5. Miuzei MZ996 15 kg*cm Standard Metal-Gear Servo (cots/servo_mz996.FCStd)
+  6. MZ996 25T Single-Arm Servo Horn R=20 mm (cots/servo_mz996_horn.FCStd)
+  7. MZ996 25T Round Disc Horn Ø20 mm (cots/servo_mz996_disc.FCStd)
+  8. Heavy-Duty M3 Uniball Pushrod L=65.00 mm (cots/pushrod_m3_heavy_duty.FCStd)
+  9. US-100 / HC-SR04P 3.3V Ultrasonic Distance Sensor (cots/ultrasonic_us100.FCStd)
 """
 
 import math
@@ -191,10 +196,220 @@ def build_pushrod_m2_ball_link(l_rod=40.9850):
     print(f"✔ Generated M2 Ball-Link Pushrod (L={l_rod:.4f} mm) -> {fcstd_path}")
 
 
+# -----------------------------------------------------------------------------
+# 5. Miuzei MZ996 15 kg*cm 180° Metal-Gear Standard Servo (40.7 x 20.2 x 43.0 mm)
+#    Local frame:
+#      - Body centered in X/Y: X in [-20.35, +20.35] (L=40.7), Y in [-10.1, +10.1] (W=20.2)
+#      - Bottom at Z = 0.0, Flange bottom at Z = 28.0 (thickness 2.5 -> Z in [28.0, 30.5])
+#      - Main upper case top at Z = 38.0, gear turret Z in [38.0, 39.0],
+#      - 25T Brass Output Spline (Ø5.9 mm) at X = +10.0, Y = 0.0, Z in [39.0, 43.0]
+#      - Flange-to-flange length = 54.0 mm (X in [-27.0, +27.0]), 4x holes at X=±24.5, Y=±5.0
+# -----------------------------------------------------------------------------
+def build_mz996():
+    doc_name = "servo_mz996"
+    try:
+        App.closeDocument(doc_name)
+    except Exception:
+        pass
+    doc = App.newDocument(doc_name)
+    fcstd_path = f"{cots_dir}/servo_mz996.FCStd"
+
+    # Main servo housing (40.7 x 20.2 x 38.0 mm)
+    body = Part.makeBox(40.7, 20.2, 38.0, App.Vector(-20.35, -10.1, 0.0))
+
+    # Mounting flange tabs (54.0 x 20.2 x 2.5 mm at Z in [28.0, 30.5])
+    flange = Part.makeBox(54.0, 20.2, 2.5, App.Vector(-27.0, -10.1, 28.0))
+    for hx in (-24.5, +24.5):
+        for hy in (-5.0, +5.0):
+            hole = Part.makeCylinder(2.1, 4.0, App.Vector(hx, hy, 27.2), App.Vector(0, 0, 1))
+            flange = flange.cut(hole)
+
+    # Top bearing collar / gear boss around 25T spline (X = +10.0, Y = 0.0)
+    turret = Part.makeCylinder(6.2, 1.0, App.Vector(10.0, 0.0, 38.0), App.Vector(0, 0, 1))
+    # 25T Brass Output Spline (Ø5.9 mm, h = 4.0 mm -> Z in [39.0, 43.0])
+    spline = Part.makeCylinder(2.95, 4.0, App.Vector(10.0, 0.0, 39.0), App.Vector(0, 0, 1))
+    # Strain-relief cable exit boot on lower -X wall
+    cable_boot = Part.makeBox(3.5, 6.0, 5.0, App.Vector(-23.85, -3.0, 2.5))
+
+    servo_solid = body.fuse(flange).fuse(turret).fuse(spline).fuse(cable_boot).removeSplitter()
+
+    obj = doc.addObject("Part::Feature", "Servo_MZ996")
+    obj.Label = "Miuzei MZ996 15kg Metal-Gear Servo 25T (COTS)"
+    obj.Shape = servo_solid
+    doc.recompute()
+    doc.saveAs(fcstd_path)
+    App.closeDocument(doc_name)
+    print(f"✔ Generated Miuzei MZ996 Servo (Valid={servo_solid.isValid()}) -> {fcstd_path}")
+
+
+# -----------------------------------------------------------------------------
+# 6. MZ996 25T Single-Arm Servo Horn (R_HORN = 20.0 mm along +X, hub base Z = 0)
+# -----------------------------------------------------------------------------
+def build_mz996_horn(r_horn=20.0):
+    doc_name = "servo_mz996_horn"
+    try:
+        App.closeDocument(doc_name)
+    except Exception:
+        pass
+    doc = App.newDocument(doc_name)
+    fcstd_path = f"{cots_dir}/servo_mz996_horn.FCStd"
+
+    # Spline hub: OD 9.4 mm (R=4.7), Z in [0.0, 5.2], bottom spline bore R=3.02 depth 4.10
+    hub = Part.makeCylinder(4.70, 5.20, App.Vector(0, 0, 0), App.Vector(0, 0, 1))
+    spline_bore = Part.makeCylinder(3.02, 4.20, App.Vector(0, 0, -0.10), App.Vector(0, 0, 1))
+    screw_bore = Part.makeCylinder(1.55, 6.50, App.Vector(0, 0, -0.50), App.Vector(0, 0, 1))
+
+    # Tapered reinforced lever arm along +X to X = r_horn + 3.0 (Z in [2.20, 4.80], t = 2.60 mm)
+    r0, r1, L = 4.40, 3.00, r_horn
+    ang = math.asin((r0 - r1) / L)
+    p0 = App.Vector(r0 * math.sin(ang),  r0 * math.cos(ang), 2.20)
+    p1 = App.Vector(L + r1 * math.sin(ang),  r1 * math.cos(ang), 2.20)
+    p2 = App.Vector(L + r1 * math.sin(ang), -r1 * math.cos(ang), 2.20)
+    p3 = App.Vector(r0 * math.sin(ang), -r0 * math.cos(ang), 2.20)
+    poly = Part.Face(Part.makePolygon([p0, p1, p2, p3, p0])).extrude(App.Vector(0, 0, 2.60))
+    tip = Part.makeCylinder(r1, 2.60, App.Vector(L, 0, 2.20), App.Vector(0, 0, 1))
+
+    horn = hub.fuse(poly).fuse(tip).cut(spline_bore).cut(screw_bore)
+    for hx, hr in [(12.0, 1.0), (16.0, 1.0), (r_horn, 1.55)]:
+        horn = horn.cut(Part.makeCylinder(hr, 5.00, App.Vector(hx, 0, 1.00), App.Vector(0, 0, 1)))
+    horn = horn.removeSplitter()
+
+    obj = doc.addObject("Part::Feature", "Servo_MZ996_Horn")
+    obj.Label = f"MZ996 25T Heavy-Duty Servo Horn R={r_horn:.0f} mm (COTS)"
+    obj.Shape = horn
+    doc.recompute()
+    doc.saveAs(fcstd_path)
+    App.closeDocument(doc_name)
+    print(f"✔ Generated MZ996 25T Horn R={r_horn:.0f} mm (Valid={horn.isValid()}) -> {fcstd_path}")
+
+
+# -----------------------------------------------------------------------------
+# 7. MZ996 Included 25T Round Disc Horn (Ø20.0 mm, Z in [0.0, 5.0], 4x M2 @ Ø14 mm)
+# -----------------------------------------------------------------------------
+def build_mz996_disc():
+    doc_name = "servo_mz996_disc"
+    try:
+        App.closeDocument(doc_name)
+    except Exception:
+        pass
+    doc = App.newDocument(doc_name)
+    fcstd_path = f"{cots_dir}/servo_mz996_disc.FCStd"
+
+    # Spline hub (Z in [0.0, 5.0], R=4.6) + Ø20.0 mm round flange plate (Z in [2.6, 5.0])
+    hub = Part.makeCylinder(4.60, 5.00, App.Vector(0, 0, 0), App.Vector(0, 0, 1))
+    disc = Part.makeCylinder(10.00, 2.40, App.Vector(0, 0, 2.60), App.Vector(0, 0, 1))
+    spline_bore = Part.makeCylinder(3.02, 4.10, App.Vector(0, 0, -0.10), App.Vector(0, 0, 1))
+    screw_bore = Part.makeCylinder(1.60, 6.00, App.Vector(0, 0, -0.50), App.Vector(0, 0, 1))
+
+    solid = hub.fuse(disc).cut(spline_bore).cut(screw_bore)
+    for k in range(4):
+        a = math.radians(k * 90.0 + 45.0)
+        hb = Part.makeCylinder(1.05, 4.00, App.Vector(7.0 * math.cos(a), 7.0 * math.sin(a), 2.0), App.Vector(0, 0, 1))
+        solid = solid.cut(hb)
+    solid = solid.removeSplitter()
+
+    obj = doc.addObject("Part::Feature", "Servo_MZ996_Disc")
+    obj.Label = "MZ996 25T Round Disc Horn Ø20 mm (COTS)"
+    obj.Shape = solid
+    doc.recompute()
+    doc.saveAs(fcstd_path)
+    App.closeDocument(doc_name)
+    print(f"✔ Generated MZ996 25T Round Disc Ø20 mm (Valid={solid.isValid()}) -> {fcstd_path}")
+
+
+# -----------------------------------------------------------------------------
+# 8. Heavy-Duty M3 Metal Uniball Pushrod (L = 54.00 mm, Ø5.5 mm sleeve, Ø9 mm eyes)
+#    Ball centers at (0, 0, 0) and (L_ROD, 0, 0); eye axis along Y (width Y in [-3.0, +3.0])
+# -----------------------------------------------------------------------------
+def build_pushrod_m3_heavy_duty(l_rod=54.00):
+    doc_name = "pushrod_m3_heavy_duty"
+    try:
+        App.closeDocument(doc_name)
+    except Exception:
+        pass
+    doc = App.newDocument(doc_name)
+    fcstd_path = f"{cots_dir}/pushrod_m3_heavy_duty.FCStd"
+
+    # Central reinforced Ø5.5 mm stainless/aluminum sleeve + M3 exposed adjustment collars
+    sleeve = Part.makeCylinder(2.75, l_rod - 24.0, App.Vector(12.0, 0, 0), App.Vector(1, 0, 0))
+    rod_core = Part.makeCylinder(1.50, l_rod - 14.0, App.Vector(7.0, 0, 0), App.Vector(1, 0, 0))
+
+    solids = [sleeve, rod_core]
+    for cx, dir_x in [(0.0, +1.0), (l_rod, -1.0)]:
+        # Heavy-Duty M3 Uniball Rod-End housing (OD Ø9.0 mm, thickness 4.5 mm, swivel ball width 6.0 mm)
+        eye_outer = Part.makeCylinder(4.50, 4.40, App.Vector(cx, -2.20, 0), App.Vector(0, 1, 0))
+        shank = Part.makeCylinder(2.90, 6.50, App.Vector(cx + dir_x * 3.80, 0, 0), App.Vector(dir_x, 0, 0))
+        # Steel swivel ball (Ø6.8 mm sphere clipped to Y in [-3.00, +3.00] -> 6.00 mm standard M3 rod-end ball width!)
+        ball = Part.makeSphere(3.40, App.Vector(cx, 0, 0))
+        ball_clip = Part.makeBox(10.0, 6.00, 10.0, App.Vector(cx - 5.0, -3.00, -5.0))
+        ball = ball.common(ball_clip)
+        bore = Part.makeCylinder(1.53, 8.00, App.Vector(cx, -4.00, 0), App.Vector(0, 1, 0))
+        solids.append(eye_outer.fuse(shank).fuse(ball).cut(bore))
+
+    pushrod = solids[0]
+    for s in solids[1:]:
+        pushrod = pushrod.fuse(s)
+    pushrod = pushrod.removeSplitter()
+
+    obj = doc.addObject("Part::Feature", "Pushrod_M3_Heavy_Duty")
+    obj.Label = f"Heavy-Duty M3 Uniball Pushrod L={l_rod:.2f} mm (COTS)"
+    obj.Shape = pushrod
+    doc.recompute()
+    doc.saveAs(fcstd_path)
+    App.closeDocument(doc_name)
+    print(f"✔ Generated Heavy-Duty M3 Pushrod L={l_rod:.2f} mm (Valid={pushrod.isValid()}) -> {fcstd_path}")
+
+
+# -----------------------------------------------------------------------------
+# 9. US-100 / HC-SR04P 3.3V Ultrasonic Distance Sensor (45.0 x 20.0 x 15.0 mm)
+#    Local frame:
+#      - PCB centered in X/Y: X in [-22.5, +22.5], Y in [-10.0, +10.0], Z in [0.0, 1.6]
+#      - Twin Ø16.0 x 12.0 mm aluminum transducers at X = ±13.0, Y = 0.0, Z in [1.6, 13.6]
+#      - 4x Ø1.8 mm corner mounting holes at X = ±20.5, Y = ±8.0
+#      - Rear 4-pin header protruding on -Z (Z in [-3.0, 0.0], Y = -7.5)
+# -----------------------------------------------------------------------------
+def build_ultrasonic_us100():
+    doc_name = "ultrasonic_us100"
+    try:
+        App.closeDocument(doc_name)
+    except Exception:
+        pass
+    doc = App.newDocument(doc_name)
+    fcstd_path = f"{cots_dir}/ultrasonic_us100.FCStd"
+
+    pcb = Part.makeBox(45.0, 20.0, 1.6, App.Vector(-22.5, -10.0, 0.0))
+    for hx in (-20.5, +20.5):
+        for hy in (-8.0, +8.0):
+            pcb = pcb.cut(Part.makeCylinder(0.90, 3.0, App.Vector(hx, hy, -0.5), App.Vector(0, 0, 1)))
+
+    # Twin Ø16.0 x 12.0 mm ultrasonic transducers (26.0 mm center-to-center pitch)
+    tx_l = Part.makeCylinder(8.00, 12.0, App.Vector(-13.0, 0.0, 1.6), App.Vector(0, 0, 1))
+    tx_r = Part.makeCylinder(8.00, 12.0, App.Vector(+13.0, 0.0, 1.6), App.Vector(0, 0, 1))
+    # Central crystal oscillator can (between transducers)
+    xtal = Part.makeBox(10.0, 4.0, 3.5, App.Vector(-5.0, 4.5, 1.6))
+    # Rear 4-pin header block on -Z face (compact right-angle or straight)
+    hdr = Part.makeBox(10.5, 2.6, 3.0, App.Vector(-5.25, -9.2, -3.0))
+
+    solid = pcb.fuse(tx_l).fuse(tx_r).fuse(xtal).fuse(hdr).removeSplitter()
+
+    obj = doc.addObject("Part::Feature", "Ultrasonic_US100")
+    obj.Label = "US-100 / HC-SR04P 3.3V Ultrasonic Distance Sensor (COTS)"
+    obj.Shape = solid
+    doc.recompute()
+    doc.saveAs(fcstd_path)
+    App.closeDocument(doc_name)
+    print(f"✔ Generated US-100 Ultrasonic Sensor (Valid={solid.isValid()}) -> {fcstd_path}")
+
+
 if __name__ in ("__main__", "generate_head_cots"):
     build_mg90s()
     build_rpi_camera_v3()
     build_mg90s_horn()
     build_pushrod_m2_ball_link()
+    build_mz996()
+    build_mz996_horn(r_horn=20.0)
+    build_mz996_disc()
+    build_pushrod_m3_heavy_duty(l_rod=65.00)
+    build_ultrasonic_us100()
     if __name__ == "__main__":
         sys.exit(0)

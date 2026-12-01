@@ -1084,6 +1084,45 @@ def build_nut_m8_hex():
 
 
 # =============================================================================
+# 13b. DIN 933 M4 x 20 mm Hex Bolt (Quick-Release Thumbwheel Lock, COTS)
+#      - Origin (0, 0, 0) at under-head bearing face:
+#        * Hex head SW 7.0 mm extends -Z: Z in [-2.80, 0.00]
+#        * Shank Ø3.20 mm minor CAD clearance extends +Z: Z in [0.00, +20.00]
+#          (0.0000 mm^3 collision inside DIN 934 M4 nuts & Ø4.3..4.5 mm bores!)
+# =============================================================================
+def build_bolt_m4x20_hex():
+    doc_name = "bolt_m4x20_hex"
+    try:
+        App.closeDocument(doc_name)
+    except Exception:
+        pass
+    doc = App.newDocument(doc_name)
+    fcstd_path = f"{cots_models_dir}/bolt_m4x20_hex.FCStd"
+
+    r_hex = 7.0 / math.sqrt(3.0)
+    pts = [
+        App.Vector(r_hex * math.cos(math.radians(60.0 * i)), r_hex * math.sin(math.radians(60.0 * i)), -2.80)
+        for i in range(6)
+    ]
+    pts.append(pts[0])
+    head = Part.Face(Part.makePolygon(pts)).extrude(App.Vector(0, 0, 2.80))
+    shank = Part.makeCylinder(1.60, 19.60, App.Vector(0.0, 0.0, 0.0), App.Vector(0, 0, 1))
+    tip = Part.makeCone(1.60, 1.25, 0.40, App.Vector(0.0, 0.0, 19.60), App.Vector(0, 0, 1))
+    solid = head.fuse(shank).fuse(tip).removeSplitter()
+
+    obj = doc.addObject("Part::Feature", "M4x20_Sechskantschraube")
+    obj.Label = "DIN 933 M4 x 20 mm Hex Bolt (A2 Stainless, COTS)"
+    obj.Shape = solid
+    if hasattr(obj, "ViewObject") and obj.ViewObject:
+        obj.ViewObject.ShapeColor = (0.76, 0.78, 0.82)
+
+    doc.recompute()
+    doc.saveAs(fcstd_path)
+    App.closeDocument(doc_name)
+    print(f"✔ Generated DIN 933 M4 x 20 mm Hex Bolt -> {fcstd_path}")
+
+
+# =============================================================================
 # 14. M3 x 50 mm Round Aluminum/Brass Female-Female Standoff Sleeve (Chassis Core Tie-Rods, COTS)
 #     Origin (0, 0, 0) at bottom face; extends +Z to Z = 50.00 mm.
 #     - Outer Ø4.96 mm CAD (R = 2.48 mm, nominal Ø5.0 mm sleeve inside Ø5.25 mm PETG bore)
@@ -1296,6 +1335,7 @@ BUILDERS = {
     "screw_m2_countersunk": build_screw_m2_countersunk,
     "insert_m2_ruthex": build_insert_m2_ruthex,
     "screw_m4x20_countersunk": build_screw_m4x20_countersunk,
+    "bolt_m4x20_hex": build_bolt_m4x20_hex,
     "bolt_m8x40_hex": build_bolt_m8x40_hex,
     "nut_m8_hex": build_nut_m8_hex,
     "standoff_m3x50_round": build_standoff_m3x50_round,

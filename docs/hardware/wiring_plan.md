@@ -47,7 +47,7 @@ Dual-rail power distribution from the hatch-accessible `2S LiPo / Bench XT60` co
 
 ## 4. PCA9685 18-DOF Servo Distribution & Front Expansion Slots
 
-Symmetric 4-block channel assignment on **Controller Left (`0x40`)** and **Controller Right (`0x42`)**: each leg occupies the first 3 pins of a 4-channel block (`CH0–2`, `CH4–6`, `CH8–10`), leaving the 4th pin of the front blocks (`CH3`, `CH7`) directly accessible at the front of the chassis for the **parallel 2-DoF bionic sensor head** (`2× stationary TowerPro MG90S` in [`head_assembly.FCStd`](../../hardware/mechanics/models/custom/v2/head_assembly.FCStd)), plus `CH11` and `CH12–15` as spare reserve channels (e.g., 2-DoF Gaster Pan/Tilt):
+Symmetric 4-block channel assignment on **Controller Left (`0x40`)** and **Controller Right (`0x42`)**: each leg occupies the first 3 pins of a 4-channel block (`CH0–2`, `CH4–6`, `CH8–10`), leaving the 4th pin of the front blocks (`CH3`, `CH7`) directly accessible at the front of the chassis for the **parallel 2-DoF bionic sensor head** (`2× stationary TowerPro MG90S` in [`head_assembly.FCStd`](../../hardware/mechanics/models/custom/v2/subassemblies/head_assembly.FCStd)), plus `CH11` and `CH12–15` as spare reserve channels (e.g., 2-DoF Gaster Pan/Tilt):
 
 <p align="center">
   <img src="../../hardware/electronics/wiring/04_pca9685_servo_distribution.svg" alt="PCA9685 Servo Channel Distribution" width="850">

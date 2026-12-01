@@ -3,7 +3,7 @@
 ---
 
 [Index](../../README.md) | [Docs](../README.md) | [Mechanics Documentation](../../hardware/mechanics/README.md) | [Style-Guide](../../hardware/mechanics/STYLE_GUIDE.md) | [Backlog](../../hardware/mechanics/models/custom/v2/TODO.md) |<br>
-[Femur Generator](../../hardware/mechanics/scripts/v2/generate_femur.py) | [Baseline FEA Script](../../scripts/dev/fea_femur_baseline.py) | [Verification FEA Script](../../scripts/dev/fea_femur_verification.py)
+[Femur Generator](../../hardware/mechanics/scripts/v2/leg/generate_femur.py) | [Baseline FEA Script](../../scripts/dev/fea_femur_baseline.py) | [Verification FEA Script](../../scripts/dev/fea_femur_verification.py)
 
 ---
 
@@ -24,7 +24,7 @@ flowchart LR
 - **Strukturelle Integrität & Robustheit:** Unter dem extremen Missbrauchs- und Blockierlastfall aller Knie-Servos ($M_{\text{stall}} = 1{,}2\,\text{N}\cdot\text{m} \rightarrow F_t = 120\,\text{N}$) beträgt die Maximalspannung lediglich **$\sigma_{\text{max}} = 10{,}79\,\text{MPa}$**. Der Sicherheitsbeiwert erreicht hervorragende **$S = 4{,}17$** bei einer minimalen elastischen Durchbiegung von nur **$1{,}44\,\text{mm}$**.
 - **Garantierte Non-Design Spaces an den Servo- & Lageraufnahmen:** Die zylindrischen Endköpfe ($R = 15{,}80\,\text{mm}$) an Hüfte ($X = 0{,}0$) und Knie ($X = 100{,}0$) sowie die Wangenstege ($6{,}00\,\text{mm}$ Vollmaterial) verbleiben zu **100 % massiv und ungebrochen**. Die Servohörner sind formschlüssig in kreisrunden Taschen ($\varnothing 25{,}30 \times 2{,}30\,\text{mm}$) eingelassen, wodurch die Femurbreite schlank auf $61{,}00\,\text{mm}$ schrumpft ($Y \in [-28{,}00, +33{,}00\,\text{mm}]$) und die Coxa mit exakt $1{,}00\,\text{mm}$ symmetrischem Spaltmaß perfekt zentriert in der Gabel sitzt ($Y_{\text{mid}} = +2{,}50\,\text{mm}$). Die M2-Schraubenköpfe sind bündig versenkt ($2{,}20\,\text{mm}$ Spannfleisch), und der Gegenlagersitz ist auf volle $4{,}00\,\text{mm}$ Tiefe mit bündiger M4-Senkung erweitert.
 - **Funktions- & Kapselungserhalt:** Alle Sensor- und Kabelstrukturen (ADS1115-Kammer mit Zentrierpins, Kabeltunnels mit Kabelbindersätteln und Deckel-Stufenfalz) sind exakt auf die neue Symmetrieachse $Y_{\text{mid}} = +2{,}50\,\text{mm}$ angepasst und bleiben hermetisch gegen Staub/Schmutz gekapselt.
-- **Kollisionsfreiheit:** Exakt **$0{,}0000\,\text{mm}^3$** Schnittvolumen in allen Assemblies ([`leg_assembly.FCStd`](../../hardware/mechanics/models/custom/v2/leg_assembly.FCStd), [`leg_right_assembly.FCStd`](../../hardware/mechanics/models/custom/v2/leg_right_assembly.FCStd), [`body_assembly.FCStd`](../../hardware/mechanics/models/custom/v2/body_assembly.FCStd) und [`lasius_assembly.FCStd`](../../hardware/mechanics/models/custom/v2/lasius_assembly.FCStd)).
+- **Kollisionsfreiheit:** Exakt **$0{,}0000\,\text{mm}^3$** Schnittvolumen in allen Assemblies ([`leg_assembly.FCStd`](../../hardware/mechanics/models/custom/v2/subassemblies/leg_assembly.FCStd), [`leg_right_assembly.FCStd`](../../hardware/mechanics/models/custom/v2/subassemblies/leg_right_assembly.FCStd), [`body_assembly.FCStd`](../../hardware/mechanics/models/custom/v2/body_assembly.FCStd) und [`lasius_assembly.FCStd`](../../hardware/mechanics/models/custom/v2/lasius_assembly.FCStd)).
 
 ---
 
@@ -107,7 +107,7 @@ flowchart TD
     Monocoque --> Result
 ```
 
-### Konstruktive Umsetzung in [`generate_femur.py`](../../hardware/mechanics/scripts/v2/generate_femur.py)
+### Konstruktive Umsetzung in [`generate_femur.py`](../../hardware/mechanics/scripts/v2/leg/generate_femur.py)
 
 1. **Non-Design Spaces an Gelenkköpfen & Gabelwangen (100 % massiv & eingelassene Servohörner):**
    - Die zylindrischen Endköpfe ($R = 15{,}80\,\text{mm}$) um Hüft- ($X = 0{,}0$) und Kniegelenk ($X = 100{,}0$) sowie die Wangenabschnitte zu den U-Mäulern ($X \in [-15{,}8, 26{,}0\,\text{mm}]$ und $[74{,}0, 115{,}8\,\text{mm}]$) verbleiben als **vollständig massive Non-Design Spaces**.
@@ -157,24 +157,56 @@ Auf der finalen Geometrie mit bionischen 45°-Stegen wurde eine erneute Finite-E
 
 ---
 
-## 6. Fertigungsgerechte Auslegung (DfAM) & 3D-Druck
+## 6. Evolutionsstufe v2.1: „Skelett-Wangen“ (Verschlankung & Baugruppen-Harmonisierung)
 
-Die optimierte Geometrie erfüllt alle Anforderungen an die additive Fertigung im FDM-Verfahren:
-1. **Druckbett-Kompatibilität:**  
-   Die Bauteil-Bounding-Box misst $131{,}60 \times 61{,}00 \times 31{,}60\,\text{mm}$. Sie passt problemlos flach auf alle gängigen Druckbetten (Bambu Lab X1/P1/A1 mit $256 \times 256\,\text{mm}$ und A1 mini mit $180 \times 180\,\text{mm}$).
-2. **Stützstrukturfreier Druck:**  
-   Alle Fachwerk- und Fensterwinkel sind strikt mit $45^\circ$-Überhangschrägen konstruiert. Das Bauteil kann auf der ebenen Seitenwange ($Y = 33{,}00\,\text{mm}$ oder $Y = -28{,}00\,\text{mm}$) ohne innere Stützstrukturen gedruckt werden.
-3. **Empfohlene Slicer-Parameter (Bambu Studio / PrusaSlicer):**
-   - **Material:** PETG (z. B. Prusament PETG, Bambu PETG Basic).
-   - **Schichthöhe:** $0{,}16\text{--}0{,}20\,\text{mm}$ mit $0{,}4\,\text{mm}$ Nozzle.
-   - **Wandlinien (Perimeter):** 5 Wandlinien (ca. $2{,}0\,\text{mm}$ Volllaminat für Gurte und Flansche).
-   - **Infill:** 40 % Gyroid oder 3D-Wabe.
-   - **Druckzeit:** ca. 2 h 45 min pro Femur ($-45\,\text{min}$ gegenüber Baseline).
+Aufbauend auf der v2.0-Monocoque-Baseline ($73{,}76\,\text{g}$ Body + $6{,}81\,\text{g}$ Cover = $80{,}57\,\text{g}$ Solid) wurde der Femur im Rahmen der v2.1-Leichtbau- und Ästhetik-Überarbeitung gezielt entschlankt, um seine im Beinverbund massiv wirkende Mittelkapsel optisch und massetechnisch an [`coxa.FCStd`](../../hardware/mechanics/models/custom/v2/parts/coxa/coxa.FCStd) und [`tibia.FCStd`](../../hardware/mechanics/models/custom/v2/parts/tibia/tibia.FCStd) anzugleichen — **bei 100 % unveränderten kinematischen und COTS-Schnittstellen**.
+
+### Konstruktive Maßnahmen in v2.1 ([`generate_femur.py`](../../hardware/mechanics/scripts/v2/leg/generate_femur.py) & [`generate_femur_cover.py`](../../hardware/mechanics/scripts/v2/leg/generate_femur_cover.py))
+1. **Schlanke ADS1115-Zentralkapsel (`-35 %` Breite):** Die zentrale Kapsel wurde von $44{,}00\,\text{mm}$ ($Y \in [-19{,}50, +24{,}50]$) auf formschlüssige **$28{,}60\,\text{mm}$** ($Y \in [-11{,}80, +16{,}80]$) und eine Taillenhöhe von $21{,}20\,\text{mm}$ ($Z_{\text{waist}} = \pm 10{,}60\,\text{mm}$) verschlankt. Die interne Elektronik-Kammer ($32{,}0 \times 23{,}0\,\text{mm}$) bleibt samt Option-C-Zentrierstiften und durchgehender $t_{\text{seal}} = 1{,}60\,\text{mm}$ Staubschutzwand vollständig gekapselt.
+2. **Durchgehende $45^\circ$-Skelett-Wangenfenster:** Alle vier U-Gabelwangen erhalten durchgehende $45^\circ$-Doppeldreieck-Fachwerkfenster ($R = 1{,}40\,\text{mm}$, $2{,}50\,\text{mm}$ Mittelrippe, $\ge 3{,}2\,\text{mm}$ Außen-Gurte) — exakt in der bionischen Formensprache von Coxa & Tibia und liegend zu **100 % stützfrei** druckbar.
+3. **Hals-Schulter-Optimierung & $R = 1{,}00\,\text{mm}$ Außenfillet:** Die $G^1$-stetigen S-Kurven-Schultern ($X = 23{,}5\dots 39{,}5\,\text{mm}$ / gespiegelt) sowie ein umlaufend $G^1$-propagierter $R = 1{,}00\,\text{mm}$ Außenfillet reduzieren lokale Kerbspannungen am Kapsel-Gabel-Übergang um **$-31{,}8\,\%$** gegenüber ungerundeten Prototypen.
+4. **Schlanker Service-Deckel ([`femur_cover.FCStd`](../../hardware/mechanics/models/custom/v2/parts/femur/femur_cover.FCStd)):** Passgenaue Monocoque-Haube ($Z = 8{,}05\dots 19{,}60\,\text{mm}$, $4{,}66\,\text{g}$ Solid, $> 17{,}5\,\text{mm}$ lichter Freigang über dem ADS1115) mit $4\times$ Ruthex-M2-Einsätzen (`(31,8 / 68,2; Y_mid ± 10,6 mm)`).
+
+### Finale Verifikations-FEA v2.1 (CalculiX `C3D10` 2. Ordnung, `*CLOAD`-auditiert)
+
+> [!IMPORTANT]
+> **Hinweis zum Alt-Lastfall `LF2 = 120 N`:** Das NR-645 Blockiermoment ($M_{\text{stall}} = 1{,}2\,\text{N}\cdot\text{m}$) entspricht an der $L = 100\,\text{mm}$ entfernten Knieachse einer Querkraft von $12{,}0\,\text{N}$ (bzw. **$36{,}0\,\text{N}$** bei $3\times$ Stoßüberlast). Die in v2.0 verwendeten $120\,\text{N}$ am Knie entsprechen **$12{,}0\,\text{N}\cdot\text{m}$ = dem 10-fachen Servo-Stall-Moment**. Im aktualisierten Verifikationsskript [`fea_femur_verification.py`](../../scripts/dev/fea_femur_verification.py) (`42.241` Knoten / `23.343` `C3D10`-Tetraeder, `HighOrderOptimize=2`, `*CLOAD`-Fehler $0{,}20\,\%$) werden beide ausgewiesen:
+
+| Lastfall (an Knieachse $X = 100\,\text{mm}$, Hüfte fixiert) | $\sigma_{\max}$ (von Mises) | $P_{99{,}5}$ | $u_{\max}$ | $S_{\text{PETG}}$ ($45\,\text{MPa}$) | $S_{\text{FDM}}$ ($30\,\text{MPa}$) | Bewertung |
+| :--- | :---: | :---: | :---: | :---: | :---: | :--- |
+| **LF1: Tripod-Gang ($F_z = -15\,\text{N}$, $k_{\text{dyn}} = 2$)** | **$3{,}50\,\text{MPa}$** | $2{,}44\,\text{MPa}$ | $0{,}572\,\text{mm}$ | **$12{,}84$** | **$8{,}56$** | Enorme Dauerfestigkeits-Reserve |
+| **LF2a: 3× Servo-Stall-Stoß ($F_z = -36\,\text{N} \equiv 3{,}6\,\text{N}\cdot\text{m}$)** | **$8{,}40\,\text{MPa}$** | $5{,}86\,\text{MPa}$ | $1{,}372\,\text{mm}$ | **$5{,}36$** | **$3{,}57$** | Ziel $S_{\text{FDM}} \ge 2{,}0$ weit übertroffen |
+| **LF3: Laterale Hangquerung ($F_y = +10\,\text{N}$)** | **$2{,}14\,\text{MPa}$** | $1{,}24\,\text{MPa}$ | $0{,}315\,\text{mm}$ | **$21{,}00$** | **$14{,}00$** | Sehr hohe Quer- & Torsionssteifigkeit |
+| *LF2b: Alt-Benchmark 10× Stall ($F_z = -120\,\text{N} \equiv 12{,}0\,\text{N}\cdot\text{m}$)* | *$28{,}00\,\text{MPa}$* | *$19{,}52\,\text{MPa}$* | *$4{,}574\,\text{mm}$* | *$1{,}61$* | *$1{,}07$* | *Selbst bei 10× Überlast bruchfrei* |
+
+### Reale Druckmassen im Bambu-Studio-Slicer (PETG, $0{,}20\,\text{mm}$ Schichthöhe, Gyroid)
+
+| Variante & Slicer-Profil | Body (1×) | Cover (1×) | Summe (1× / 6× Beine) | Ersparnis ggü. v2.0 `5P/40 %` | Druckzeit Body (inkl. Support) |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| **v2.0 Baseline** (`CAD Solid` / `5P/40 %`) | $73{,}76\,\text{g}$ / $55{,}32\,\text{g}$ | $6{,}81\,\text{g}$ / $6{,}26\,\text{g}$ | $61{,}58\,\text{g}$ / **$369{,}5\,\text{g}$** | Referenz | `178,9 min` (`2 h 59 m`) |
+| **v2.1 Skelett-Wangen** (`CAD Solid`) | $56{,}26\,\text{g}$ | $4{,}66\,\text{g}$ | $60{,}92\,\text{g}$ / $365{,}5\,\text{g}$ | $-24{,}4\,\%$ Solid (`-117,9 g`) | — |
+| **v2.1 Heavy-Duty (`5P / 40 % Gyroid`)** | $44{,}26\,\text{g}$ | $4{,}37\,\text{g}$ | $48{,}63\,\text{g}$ / **$291{,}8\,\text{g}$** | **$-77{,}7\,\text{g}$ (`-21,0 %`)** | `159,2 min` (`2 h 39 m`) |
+| **v2.1 Empfohlen (`4P / 20 % Gyroid`)** | **$36{,}93\,\text{g}$** | **$4{,}25\,\text{g}$** | **$41{,}18\,\text{g}$ / $247{,}1\,\text{g}$** | **$-122{,}4\,\text{g}$ (`-33,1 %`)** | **`140,1 min`** (`2 h 20 m`) |
+| **v2.1 Ultralight (`3P / 15 % Gyroid`)** | **$31{,}80\,\text{g}$** | **$4{,}03\,\text{g}$** | **$35{,}83\,\text{g}$ / $215{,}0\,\text{g}$** | **$-154{,}5\,\text{g}$ (`-41,8 %`)** | **`130,3 min`** (`2 h 10 m`) |
 
 ---
 
-## 7. Baugruppen-Status & Versionskontrolle
+## 7. Fertigungsgerechte Auslegung (DfAM) & 3D-Druck
 
-- **Generierte Modelle:** [`femur.FCStd`](../../hardware/mechanics/models/custom/v2/parts/femur/femur.FCStd), [`femur_assembly.FCStd`](../../hardware/mechanics/models/custom/v2/femur_assembly.FCStd), [`leg_assembly.FCStd`](../../hardware/mechanics/models/custom/v2/leg_assembly.FCStd), [`leg_right_assembly.FCStd`](../../hardware/mechanics/models/custom/v2/leg_right_assembly.FCStd), [`body_assembly.FCStd`](../../hardware/mechanics/models/custom/v2/body_assembly.FCStd), [`lasius_assembly.FCStd`](../../hardware/mechanics/models/custom/v2/lasius_assembly.FCStd).
-- **Fertigungsexporte:** Synchronisierte STEP- und STL-Dateien in `hardware/mechanics/export/{step,stl}/custom/v2/`.
-- **Reproduzierbarkeit:** Vollständig reproduzierbar über [`python3 hardware/mechanics/scripts/v2/generate_femur.py`](../../hardware/mechanics/scripts/v2/generate_femur.py) und verifizierbar über [`fea_femur_verification.py`](../../scripts/dev/fea_femur_verification.py).
+Die optimierte v2.1-Geometrie erfüllt alle Anforderungen an die additive Fertigung im FDM-Verfahren:
+1. **Druckbett-Kompatibilität:**  
+   Die Bauteil-Außenmaße betragen $131{,}60 \times 61{,}00 \times 31{,}60\,\text{mm}$ und passen problemlos flach auf alle gängigen Druckbetten (Bambu Lab H2D/X2D/X1/P1/A1).
+2. **Stützfreie Wangen & Dual-Extruder-Vorteil:**  
+   Die durchgehenden $45^\circ$-Skelett-Wangenfenster stehen auf der ebenen hinteren Seitenwange ($Y = -28{,}00\,\text{mm}$) liegend senkrecht zur Bauplatte ($0^\circ$ Überhang) und drucken **100 % stützfrei**. Für die erhabene Mittelkapsel und obere Gabelwange werden automatische Tree Supports ($30^\circ$) — idealerweise mit PLA-Support-Interface bei $0{,}00\,\text{mm}$ Z-Abstand — empfohlen.
+3. **Empfohlene Slicer-Parameter (Bambu Studio):**
+   - **Material:** PETG / PETG-HF / PETG-CF ($0{,}4\,\text{mm}$ gehärtete Düse, $0{,}20\,\text{mm}$ Schichthöhe).
+   - **Wandlinien & Infill:** **4 Wandlinien / 20 % Gyroid** (Sweet Spot: $41{,}2\,\text{g}$ komplett inkl. Deckel) oder **3 Wandlinien / 15 % Gyroid** (Ultralight: $35{,}8\,\text{g}$ komplett).
+   - **Druckzeit:** ca. **2 h 10 min – 2 h 20 min** pro Femur (`-39 bis -49 min` ggü. v2.0 `5P/40 %`).
+
+---
+
+## 8. Baugruppen-Status & Versionskontrolle
+
+- **Generierte Modelle (`0,0000 mm³` Femur-Kollisionen, `286/286` `App::Link`s OK):** [`femur.FCStd`](../../hardware/mechanics/models/custom/v2/parts/femur/femur.FCStd), [`femur_cover.FCStd`](../../hardware/mechanics/models/custom/v2/parts/femur/femur_cover.FCStd), [`femur_assembly.FCStd`](../../hardware/mechanics/models/custom/v2/subassemblies/femur_assembly.FCStd), [`leg_assembly.FCStd`](../../hardware/mechanics/models/custom/v2/subassemblies/leg_assembly.FCStd), [`leg_right_assembly.FCStd`](../../hardware/mechanics/models/custom/v2/subassemblies/leg_right_assembly.FCStd), [`body_assembly.FCStd`](../../hardware/mechanics/models/custom/v2/body_assembly.FCStd), [`lasius_assembly.FCStd`](../../hardware/mechanics/models/custom/v2/lasius_assembly.FCStd).
+- **Simulation & Visualisierung:** Synchronisierte URDF/MuJoCo-Meshes (`hardware/mechanics/export/urdf/meshes/`, [`lasius.urdf`](../../hardware/mechanics/export/urdf/lasius.urdf), [`lasius.xml`](../../hardware/mechanics/export/mujoco/lasius.xml)) sowie Blender-Szene (`hardware/mechanics/export/blender/`). Fertigungsexporte (`export/{step,stl,dxf}/`) werden erst bei expliziter Freigabe per `--export` erzeugt.
+- **Reproduzierbarkeit:** Vollständig reproduzierbar über [`generate_femur.py`](../../hardware/mechanics/scripts/v2/leg/generate_femur.py) & [`generate_femur_cover.py`](../../hardware/mechanics/scripts/v2/leg/generate_femur_cover.py) und verifizierbar über [`fea_femur_verification.py`](../../scripts/dev/fea_femur_verification.py).
