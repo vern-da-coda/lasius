@@ -152,8 +152,9 @@ hardware/mechanics/scans/*
 hardware/mechanics/export/stl/**/*assembly*.stl
 hardware/mechanics/export/stl/*assembly*.stl
 
-# Blender generated exports (.blend, .glb, .obj) are generated via scripts/dev/export_to_blender.py
+# Blender generated exports (.blend, .blend1, .glb, .obj) are generated via scripts/dev/export_to_blender.py
 hardware/mechanics/export/blender/*.blend
+hardware/mechanics/export/blender/*.blend1
 hardware/mechanics/export/blender/*.glb
 hardware/mechanics/export/blender/*.obj
 hardware/mechanics/export/blender/*.mtl
@@ -161,6 +162,18 @@ hardware/mechanics/export/blender/*.mtl
 # FEA solver outputs and meshes are reproducible via scripts/dev/fea_*.py
 hardware/mechanics/export/fea/
 
+# Local concept renders & design studies (kept persistently locally, never committed)
+hardware/mechanics/concepts/
+
+# Third-party inspiration / reference images (e.g. Pinterest — copyright-protected, never commit)
+hardware/mechanics/inspirations/
+
 # Antigravity CLI local project configuration & permissions
 .agyrc
 
+
+# Astro cache
+.astro/
+
+# Timeline render cache
+hardware/mechanics/export/timeline_cache/
