@@ -55,9 +55,9 @@ CAD engineering, digital fabrication exports, and assembly models for the **Lasi
 
 - **Monolithic Coxa v2 ([`coxa.FCStd`](models/custom/v2/parts/coxa/coxa.FCStd)):**
   - Monolithic 3D-printed Coxa joint segment replacing the v1 bracket plates, featuring unified bionic 45° A-truss windows ($w = 2.50\,\text{mm}$, $R = 1.40\,\text{mm}$), seamless $G^1$-continuous cheek profiles, an inverted M4 counter-bearing seat (Option A), and an integrated twin-servo mounting cage.
-- **Organic Monolithic Femur & ADC Housing ([`femur.FCStd`](models/custom/v2/parts/femur/femur.FCStd)):**
-  - Monolithic 3D-printed double-wrench femur ($L = 100.0\,\text{mm}$ pivot-to-pivot) replacing the 2-plate + 2-spacer v1 cage, featuring an internal chamber for the leg's encapsulated ADS1115 16-bit I²C ADC (`0x48`), blind 45° A-truss flank pockets backed by an unbroken $1.60\,\text{mm}$ (4-perimeter) inner dust-protection wall, internal cable channels with $R = 1.50\,\text{mm}$ anti-chafe mouth fillets, Option C vibration-free PCB clamping pins, and a removable service cover ([`femur_cover.FCStd`](models/custom/v2/parts/femur/femur_cover.FCStd)).
-  - **FEA Structural Verification:** CalculiX C3D10 finite-element analysis confirms full structural integrity across all operating load cases including knee-servo stall torque ($1.2\,\text{N}\cdot\text{m}$). For full details, see the [**Femur FEA & Topology Optimization Report**](../../docs/hardware/femur_topology_optimization_report.md).
+- **Bionic Lightweight Monolithic Femur & ADC Housing v2.1 ([`femur.FCStd`](models/custom/v2/parts/femur/femur.FCStd)):**
+  - Monolithic 3D-printed double-wrench femur ($L = 100.0\,\text{mm}$ pivot-to-pivot, $56.26\,\text{g}$ PETG solid / $36.9\,\text{g}$ sliced at `4P/20 %`) replacing the 2-plate + 2-spacer v1 cage, featuring a slimmed $28.60\,\text{mm}$ central capsule encapsulating the leg's ADS1115 16-bit I²C ADC (`0x48`) behind an unbroken $1.60\,\text{mm}$ dust-protection wall, through-cut $45^\circ$ dual-triangle bionic cheek truss windows (`Skelett-Wangen`, matching `coxa.FCStd` & `tibia.FCStd`), $R = 1.00\,\text{mm}$ $G^1$-continuous outer silhouette fillets, internal cable channels with $R = 1.50\,\text{mm}$ anti-chafe mouth fillets, Option C vibration-free PCB clamping pins, and a slim draped service cover ([`femur_cover.FCStd`](models/custom/v2/parts/femur/femur_cover.FCStd), $4.66\,\text{g}$ solid).
+  - **FEA Structural Verification:** 2nd-order CalculiX `C3D10` finite-element analysis with `*CLOAD` vector auditing confirms full structural integrity across all operating load cases ($S_{\text{FDM}} = 8.56$ in Tripod gait, $S_{\text{FDM}} = 3.57$ under $3\times$ knee-servo stall shock $3.6\,\text{N}\cdot\text{m}$, $S_{\text{FDM}} = 14.00$ under lateral slope traction). For full details, see the [**Femur FEA & Topology Optimization Report**](../../docs/hardware/femur_topology_optimization_report.md).
 - **Monolithic Tibia & Spring-Loaded Tarsus v2 ([`tibia.FCStd`](models/custom/v2/parts/tibia/tibia.FCStd), [`tarsus.FCStd`](models/custom/v2/parts/tarsus/tarsus.FCStd), [`tarsus_shoe.FCStd`](models/custom/v2/parts/tarsus/tarsus_shoe.FCStd)):**
   - Monolithic lower limb featuring unified 45° A-truss servo-cage cheeks, a concentric Krallen-Sichel teardrop window with a $2.50\,\text{mm}$ tapered lower web, and an internal guide pocket for the spring-loaded 3D-exoskeleton [`tarsus.FCStd`](models/custom/v2/parts/tarsus/tarsus.FCStd), subminiature ground-contact microswitch, and compact [`tarsus_shoe.FCStd`](models/custom/v2/parts/tarsus/tarsus_shoe.FCStd) Kufe.
 - **Monolithic Draped Canopy v2 ([`chassis_canopy.FCStd`](models/custom/v2/parts/chassis/chassis_canopy.FCStd)):**
@@ -65,20 +65,20 @@ CAD engineering, digital fabrication exports, and assembly models for the **Lasi
   - **Design Status (WIP — Magnetic Canopy Fastening):** Attachment is planned via embedded neodymium magnets (tool-free magnetic lift-off as one piece on the 4 pillars and perimeter standoffs), eliminating any need for a separate service cover lid.
 - **Chassis Belly Pan & CoG-Balanced Battery Hatch v2 ([`chassis_belly_pan.FCStd`](models/custom/v2/parts/chassis/chassis_belly_pan.FCStd), [`chassis_battery_hatch.FCStd`](models/custom/v2/parts/chassis/chassis_battery_hatch.FCStd)):**
   - Smooth, fully closed dust-sealed boat-hull skid plate mounted to the chassis underside ($Z \le 0.0\,\text{mm}$) with a rear fixed bridge housing the downward-facing `VL53L5CX` 9-zone ToF sensor ($X = -58.5\,\text{mm}$) and a generous $116\,\text{mm}$ tool-free front-center hinged battery hatch ($X \in [-40.0,\; +76.0]\,\text{mm}$) balancing the rear Top-Deck Hobbywing UBECs.
-- **Segmented 2-Level Monocoque Central Chassis Core v2 ([`chassis_core_lower.FCStd`](models/custom/v2/parts/chassis/chassis_core_lower.FCStd), [`chassis_core_upper.FCStd`](models/custom/v2/parts/chassis/chassis_core_upper.FCStd) & [`chassis_core_assembly.FCStd`](models/custom/v2/chassis_core_assembly.FCStd)):**
+- **Segmented 2-Level Monocoque Central Chassis Core v2 ([`chassis_core_lower.FCStd`](models/custom/v2/parts/chassis/chassis_core_lower.FCStd), [`chassis_core_upper.FCStd`](models/custom/v2/parts/chassis/chassis_core_upper.FCStd) & [`chassis_core_assembly.FCStd`](models/custom/v2/subassemblies/chassis_core_assembly.FCStd)):**
   - 100% symmetric, pure analytical $G^1$-continuous 3D-printed structural core ($X \in [-84.5,\; +84.5]\,\text{mm}$) spanning the $51.3\,\text{mm}$ gap between the frozen carbon plates, horizontally segmented at parametric `Z_SPLIT = 24.00 mm` into **Level 1 (`chassis_core_lower.FCStd`, battery & ToF tub)** and **Level 2 (`chassis_core_upper.FCStd`, 100% support-free electronics tub)** with triple form-fit alignment (4× concentric pillar collars, 5× internal perimeter tongues preserving full $1.60\,\text{mm}$ outer walls, $0.35\,\text{mm}$ V-shadow-groove) and **4× COTS `M3 × 50 mm` metal standoff tie-rod sleeves** (`standoff_m3x50_round.FCStd`) carrying 100% of vertical Z-tension. Preserves seamless single-arc leg-swing scallops ($R = 45.0\,\text{mm}$), sharp-cornered flush `Body_Bottom` sealing plug ($159.8 \times 49.8\,\text{mm}$), **both Front (Head/Neck) and Rear (Gaster) vertical dovetail sockets**, 100% sealed waist walls (all controls unified on `chassis_rpi_mount.FCStd`), and a CoG-balanced Level 1 (forward-centered 2S LiPo at $X = +36.0\,\text{mm}$ compensating the rear Top-Deck Hobbywing UBECs).
-- **Separate 2-DoF Power-Gaster Assembly v2 ([`gaster_power_assembly.FCStd`](models/custom/v2/gaster_power_assembly.FCStd) — Option G2):**
+- **Separate 2-DoF Power-Gaster Assembly v2 ([`gaster_power_assembly.FCStd`](models/custom/v2/subassemblies/gaster_power_assembly.FCStd) — Option G2):**
   - Standalone modular 2-DoF ant-abdomen power-distribution assembly docking directly into `chassis_core`'s rear dovetail socket and `(-90, 0)` / `(-120, 0)` CFRP bores. Routes a single 14 AWG battery feed through a widened Petiolus conduit & S-loop gimbal saddle into a chevron-louvered bionic PETG shell housing both Hobbywing BEC 10A V2-Car UBECs, 25 A Mini-ATM fuse, and dual mini slide switches, returning two twisted 16 AWG 6.0 V servo rails to the torso controllers.
-- **Complete Chassis / Torso Assembly v2 ([`chassis_assembly.FCStd`](models/custom/v2/chassis_assembly.FCStd)):**
+- **Complete Chassis / Torso Assembly v2 ([`chassis_assembly.FCStd`](models/custom/v2/subassemblies/chassis_assembly.FCStd)):**
   - Self-contained torso subassembly (`base_link` without legs) integrating:
     - **Chassis Plates (Hardware Freeze):** The two $2.0\,\text{mm}$ CFRP carbon-fiber plates ([`body_bottom.FCStd`](models/custom/v1/parts/body_bottom.FCStd) and [`body_top.FCStd`](models/custom/v1/parts/body_top.FCStd)) **already exist as physical CNC-milled parts** and are the **only component inherited unchanged from v1**. All other v1 custom parts are obsolete.
-    - Segmented Monocoque Core Subassembly ([`chassis_core_assembly.FCStd`](models/custom/v2/chassis_core_assembly.FCStd): [`chassis_core_lower.FCStd`](models/custom/v2/parts/chassis/chassis_core_lower.FCStd) + [`chassis_core_upper.FCStd`](models/custom/v2/parts/chassis/chassis_core_upper.FCStd) + 4× `M3×50 mm` metal standoffs + 2× PCA9685 + Sensor Hub / TCA9548A + 2S LiPo battery pack).
+    - Segmented Monocoque Core Subassembly ([`chassis_core_assembly.FCStd`](models/custom/v2/subassemblies/chassis_core_assembly.FCStd): [`chassis_core_lower.FCStd`](models/custom/v2/parts/chassis/chassis_core_lower.FCStd) + [`chassis_core_upper.FCStd`](models/custom/v2/parts/chassis/chassis_core_upper.FCStd) + 4× `M3×50 mm` metal standoffs + 2× PCA9685 + Sensor Hub / TCA9548A + 2S LiPo battery pack).
     - [`chassis_belly_pan.FCStd`](models/custom/v2/parts/chassis/chassis_belly_pan.FCStd) with downward-facing VL53L5CX ToF sensor.
     - Upper mounting frame ([`chassis_rpi_mount.FCStd`](models/custom/v2/parts/chassis/chassis_rpi_mount.FCStd)) + Raspberry Pi 4 Model B + 3× UBECs + monolithic louvered canopy ([`chassis_canopy.FCStd`](models/custom/v2/parts/chassis/chassis_canopy.FCStd)).
-- **Complete Modular Leg Assembly v2 ([`leg_assembly.FCStd`](models/custom/v2/leg_assembly.FCStd) & [`leg_right_assembly.FCStd`](models/custom/v2/leg_right_assembly.FCStd)):**
-  - Modular left and right leg subassemblies combining the monolithic v2 [`coxa.FCStd`](models/custom/v2/parts/coxa/coxa.FCStd), [`femur_assembly.FCStd`](models/custom/v2/femur_assembly.FCStd), and [`tibia_assembly.FCStd`](models/custom/v2/tibia_assembly.FCStd) with [`tarsus_assembly.FCStd`](models/custom/v2/tarsus_assembly.FCStd).
+- **Complete Modular Leg Assembly v2 ([`leg_assembly.FCStd`](models/custom/v2/subassemblies/leg_assembly.FCStd) & [`leg_right_assembly.FCStd`](models/custom/v2/subassemblies/leg_right_assembly.FCStd)):**
+  - Modular left and right leg subassemblies combining the monolithic v2 [`coxa.FCStd`](models/custom/v2/parts/coxa/coxa.FCStd), [`femur_assembly.FCStd`](models/custom/v2/subassemblies/femur_assembly.FCStd), and [`tibia_assembly.FCStd`](models/custom/v2/subassemblies/tibia_assembly.FCStd) with [`tarsus_assembly.FCStd`](models/custom/v2/subassemblies/tarsus_assembly.FCStd).
 - **Complete Full-Body Assembly v2 ([`body_assembly.FCStd`](models/custom/v2/body_assembly.FCStd)):**
-  - Master 18-DOF hexapod assembly linking 1× [`chassis_assembly.FCStd`](models/custom/v2/chassis_assembly.FCStd) and 6× modular v2 leg subassemblies (3× [`leg_assembly.FCStd`](models/custom/v2/leg_assembly.FCStd), 3× [`leg_right_assembly.FCStd`](models/custom/v2/leg_right_assembly.FCStd)).
+  - Master 18-DOF hexapod assembly linking 1× [`chassis_assembly.FCStd`](models/custom/v2/subassemblies/chassis_assembly.FCStd) and 6× modular v2 leg subassemblies (3× [`leg_assembly.FCStd`](models/custom/v2/subassemblies/leg_assembly.FCStd), 3× [`leg_right_assembly.FCStd`](models/custom/v2/subassemblies/leg_right_assembly.FCStd)).
 
 ---
 
@@ -90,10 +90,14 @@ hardware/mechanics/
 │   ├── cots/                # COTS parts (servo_nr645, bearings, screws, nuts, washers, rpi4, pca9685, tca9548a, vl53l5cx, battery_lipo_2s)
 │   └── custom/              # Custom-engineered robot assemblies & parts (canonical filenames)
 │       ├── v1/              # Generation 1 (leg_assembly, body_assembly + parts/)
-│       │   └── parts/       # Generation 1 single parts
-│       └── v2/              # Generation 2 (leg_assembly, electronics_tray_assembly, body_assembly + parts/)
-│           └── parts/       # Generation 2 components grouped by subsystem (coxa, femur, tibia, chassis, electronics_tray, head, gaster)
+│       │   └── parts/       # Generation 1 single parts (incl. frozen CFRP body_bottom/body_top)
+│       └── v2/              # Generation 2 Master Root (lasius_assembly, body_assembly, TODO.md)
+│           ├── subassemblies/   # Internal subsystem assemblies (chassis, leg, femur, tibia, tarsus, head, gaster)
+│           ├── parts/           # Productive robot single parts grouped by subsystem (chassis, coxa, femur, tibia, tarsus, head, gaster)
+│           ├── tooling/         # Workshop accessories & bench fixtures (desk_stand/ + parts/)
+│           └── archive/         # Superseded historical concepts & design studies
 ├── export/                  # Digital fabrication outputs (mirrors models/ structure)
+│   ├── 3mf/                 # Pre-configured Bambu Studio X2D project files
 │   ├── step/                # ISO 10303 CAD exchange format (custom/{v1,v2}[/parts/...], cots/)
 │   ├── stl/                 # High-resolution meshes for 3D printing (custom/{v1,v2}[/parts/...], cots/)
 │   └── dxf/                 # 2D vector profiles for laser/CNC sheet cutting (custom/v1/parts/)
@@ -102,7 +106,7 @@ hardware/mechanics/
 ├── scripts/                 # Parametric Python FreeCAD generators & scan math
 │   ├── cots/                # COTS solid generators (electronics, actuators)
 │   ├── v1/                  # Generation 1 part, assembly & technical drawing generators
-│   └── v2/                  # Generation 2 monolithic part & assembly generators
+│   └── v2/                  # Generation 2 generators (master root + chassis/, leg/, head/, gaster/, tooling/, archive/)
 └── scans/                   # 1200 DPI reference flatbed scans of physical parts
 ```
 
@@ -122,13 +126,16 @@ Parametric geometry and assembly exports can be generated headlessly using FreeC
 /snap/bin/freecad.cmd hardware/mechanics/scripts/v1/generate_leg_assembly.py
 /snap/bin/freecad.cmd hardware/mechanics/scripts/v1/generate_body_assembly.py
 
-# Generate v2 monolithic femur, tibia, tray, belly pan, top cover, and v2 assemblies:
-/snap/bin/freecad.cmd -c hardware/mechanics/scripts/v2/generate_femur.py
-/snap/bin/freecad.cmd -c hardware/mechanics/scripts/v2/generate_tibia.py
-/snap/bin/freecad.cmd -c hardware/mechanics/scripts/v2/generate_electronics_tray.py
-/snap/bin/freecad.cmd -c hardware/mechanics/scripts/v2/generate_electronics_tray_assembly.py
-/snap/bin/freecad.cmd -c hardware/mechanics/scripts/v2/generate_chassis_belly_pan.py
-/snap/bin/freecad.cmd -c hardware/mechanics/scripts/v2/generate_chassis_top_cover.py
-/snap/bin/freecad.cmd -c hardware/mechanics/scripts/v2/generate_leg_assembly.py
-/snap/bin/freecad.cmd -c hardware/mechanics/scripts/v2/generate_body_assembly.py
+# Generate v2 monolithic parts, subsystem assemblies, master robot, and desk stand:
+/snap/bin/freecad.cmd hardware/mechanics/scripts/v2/leg/generate_femur.py
+/snap/bin/freecad.cmd hardware/mechanics/scripts/v2/leg/generate_tibia.py
+/snap/bin/freecad.cmd hardware/mechanics/scripts/v2/leg/generate_leg_assembly.py
+/snap/bin/freecad.cmd hardware/mechanics/scripts/v2/chassis/generate_chassis_core.py
+/snap/bin/freecad.cmd hardware/mechanics/scripts/v2/chassis/generate_chassis_belly_pan.py
+/snap/bin/freecad.cmd hardware/mechanics/scripts/v2/chassis/generate_chassis_assembly.py
+/snap/bin/freecad.cmd hardware/mechanics/scripts/v2/head/generate_head_assembly.py
+/snap/bin/freecad.cmd hardware/mechanics/scripts/v2/gaster/generate_gaster_assembly.py
+/snap/bin/freecad.cmd hardware/mechanics/scripts/v2/generate_body_assembly.py
+/snap/bin/freecad.cmd hardware/mechanics/scripts/v2/generate_lasius_assembly.py
+/snap/bin/freecad.cmd hardware/mechanics/scripts/v2/tooling/generate_desk_stand.py
 ```

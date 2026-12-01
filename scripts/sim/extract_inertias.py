@@ -22,7 +22,7 @@ MODELS_DIR = f"{REPO_ROOT}/hardware/mechanics/models"
 URDF_MESH_DIR = f"{REPO_ROOT}/hardware/mechanics/export/urdf/meshes"
 OUT_JSON = f"{REPO_ROOT}/hardware/mechanics/export/inertias.json"
 
-sys.path.insert(0, f"{REPO_ROOT}/hardware/mechanics/scripts/v2")
+sys.path.insert(0, f"{REPO_ROOT}/hardware/mechanics/scripts/v2/leg")
 import generate_tibia as gt
 
 # Material densities in g / mm^3:

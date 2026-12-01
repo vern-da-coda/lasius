@@ -22,6 +22,7 @@ print("--- Generating Lasius Full Body Assembly v2 (custom/v2/body_assembly.FCSt
 doc_name = "body_assembly"
 models_base = "/home/bjoern/Workspace/Hexapods/lasius/hardware/mechanics/models"
 v2_asm_dir = f"{models_base}/custom/v2"
+v2_subasm_dir = f"{v2_asm_dir}/subassemblies"
 fcstd_path = f"{v2_asm_dir}/body_assembly.FCStd"
 
 
@@ -36,9 +37,9 @@ def build_body_assembly():
     os.makedirs(v2_asm_dir, exist_ok=True)
     doc.saveAs(fcstd_path)
 
-    doc_chassis = App.openDocument(f"{v2_asm_dir}/chassis_assembly.FCStd")
-    doc_leg = App.openDocument(f"{v2_asm_dir}/leg_assembly.FCStd")
-    doc_leg_r = App.openDocument(f"{v2_asm_dir}/leg_right_assembly.FCStd")
+    doc_chassis = App.openDocument(f"{v2_subasm_dir}/chassis_assembly.FCStd")
+    doc_leg = App.openDocument(f"{v2_subasm_dir}/leg_assembly.FCStd")
+    doc_leg_r = App.openDocument(f"{v2_subasm_dir}/leg_right_assembly.FCStd")
 
     asm_part = doc.addObject("App::Part", "Body_Assembly_v2")
     asm_part.Label = "Lasius Full Body Assembly v2 (Chassis Assembly + 6x Modular Legs)"

@@ -34,7 +34,7 @@ REPO_ROOT = "/home/bjoern/Workspace/Hexapods/lasius"
 MODELS = f"{REPO_ROOT}/hardware/mechanics/models"
 V1_PARTS = f"{MODELS}/custom/v1/parts"
 V2_PARTS = f"{MODELS}/custom/v2/parts"
-V2_ASM = f"{MODELS}/custom/v2"
+V2_ASM = f"{MODELS}/custom/v2/subassemblies"
 COTS = f"{MODELS}/cots"
 
 COLL_EPS = 1e-3  # mm^3 threshold (0.001 mm^3 filters numerical face-touch noise)

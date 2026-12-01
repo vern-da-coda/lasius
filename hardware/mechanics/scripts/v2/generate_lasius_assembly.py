@@ -33,6 +33,7 @@ print("--- Generating Lasius Hexapod Master Assembly v2 (custom/v2/lasius_assemb
 repo_root = "/home/bjoern/Workspace/Hexapods/lasius"
 models_base = f"{repo_root}/hardware/mechanics/models"
 v2_asm_dir = f"{models_base}/custom/v2"
+v2_subasm_dir = f"{v2_asm_dir}/subassemblies"
 export_dir = f"{repo_root}/hardware/mechanics/export"
 
 doc_name = "lasius_assembly"
@@ -73,8 +74,8 @@ doc.saveAs(fcstd_path)
 
 # Open L1 Subassembly Documents
 doc_body = App.openDocument(f"{v2_asm_dir}/body_assembly.FCStd")
-doc_head = App.openDocument(f"{v2_asm_dir}/head_assembly.FCStd")
-doc_gaster = App.openDocument(f"{v2_asm_dir}/gaster_assembly.FCStd")
+doc_head = App.openDocument(f"{v2_subasm_dir}/head_assembly.FCStd")
+doc_gaster = App.openDocument(f"{v2_subasm_dir}/gaster_assembly.FCStd")
 
 # Main Assembly Container
 asm_part = doc.addObject("App::Part", "Lasius_Assembly_v2")
