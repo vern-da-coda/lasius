@@ -75,11 +75,13 @@ doc.saveAs(fcstd_path)
 # Open L1 Subassembly Documents
 doc_body = App.openDocument(f"{v2_asm_dir}/body_assembly.FCStd")
 doc_head = App.openDocument(f"{v2_subasm_dir}/head_assembly.FCStd")
-doc_gaster = App.openDocument(f"{v2_subasm_dir}/gaster_assembly.FCStd")
 
 # Main Assembly Container
+# Stage orientation: rotate -90° around Z so Lasius faces -Y (FreeCAD ViewCube "Front / Vorne"!),
+# while all L1 subassemblies remain in canonical ROS/REP-103 coordinates (+X forward, +Y left, +Z up).
 asm_part = doc.addObject("App::Part", "Lasius_Assembly_v2")
-asm_part.Label = "Lasius Hexapod Master Assembly (v2, 22-DoF)"
+asm_part.Label = "Lasius Hexapod Master Assembly (v2, 20-DoF)"
+asm_part.Placement = App.Placement(App.Vector(0.0, 0.0, 0.0), App.Rotation(App.Vector(0, 0, 1), -90.0))
 asm_part.Visibility = True
 for o in asm_part.Origin.OutList:
     if hasattr(o, "Visibility"):
@@ -105,15 +107,10 @@ body_obj = getattr(doc_body, "Body_Assembly_v2", getattr(doc_body, "Body_Assembl
 p_body = App.Placement(App.Vector(0.0, 0.0, 0.0), App.Rotation())
 make_link("Body_Assembly", "1. Body & Legs Assembly (v2, 18-DoF)", body_obj, p_body)
 
-# 2. Parallel 2-DoF Bionic Sensor Head Subsystem (L1)
+# 2. Parallel 2-DoF Compact Scorpion Sensor Head & Mandible Subsystem (L1)
 head_obj = getattr(doc_head, "Head_Assembly", None)
 p_head = App.Placement(App.Vector(0.0, 0.0, 0.0), App.Rotation())
-make_link("Head_Assembly", "2. Parallel 2-DoF Bionic Sensor Head Assembly (v2)", head_obj, p_head)
-
-# 3. Rear Petiolus & Gaster Subsystem (L1)
-gaster_obj = getattr(doc_gaster, "Gaster_Assembly", None)
-p_gaster = App.Placement(App.Vector(0.0, 0.0, 0.0), App.Rotation())
-make_link("Gaster_Assembly", "3. Rear Petiolus & Gaster Assembly (v2, 2-DoF)", gaster_obj, p_gaster)
+make_link("Head_Assembly", "2. Parallel 2-DoF Compact Scorpion Sensor Head Assembly (v2)", head_obj, p_head)
 
 # Recompute & Save
 doc.recompute()
@@ -123,13 +120,13 @@ print(f"✔ Saved Lasius Master Assembly -> {fcstd_path}")
 bbox = asm_part.Shape.BoundBox
 print(f"Assembly Compound Valid: {asm_part.Shape.isValid()}")
 print(f"Bounding Box: X=[{bbox.XMin:.2f}, {bbox.XMax:.2f}], Y=[{bbox.YMin:.2f}, {bbox.YMax:.2f}], Z=[{bbox.ZMin:.2f}, {bbox.ZMax:.2f}]")
-print(f"Total Width (Y): {bbox.YLength:.2f} mm, Length (X): {bbox.XLength:.2f} mm, Height (Z): {bbox.ZLength:.2f} mm")
+print(f"Total Width (X): {bbox.XLength:.2f} mm, Length (Y): {bbox.YLength:.2f} mm, Height (Z): {bbox.ZLength:.2f} mm")
 
 # Assemblies are logical structures, not exported to STEP/STL (never manufactured in one piece)
 print(f"✔ Saved Master Assembly: {fcstd_path}")
 
 # Close documents
-for d in [doc_body, doc_head, doc_gaster, doc]:
+for d in [doc_body, doc_head, doc]:
     try:
         App.closeDocument(d.Name)
     except Exception:
