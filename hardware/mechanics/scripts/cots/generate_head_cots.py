@@ -342,10 +342,10 @@ def build_mz996_disc():
 
 
 # -----------------------------------------------------------------------------
-# 8. Heavy-Duty M3 Metal Uniball Pushrod (L = 50.00 mm, Ø5.5 mm sleeve, Ø9 mm eyes)
+# 8. Heavy-Duty M3 Metal Uniball Pushrod (L = 42.00 mm, Ø5.5 mm sleeve, Ø9 mm eyes)
 #    Ball centers at (0, 0, 0) and (L_ROD, 0, 0); eye axis along Y (width Y in [-3.0, +3.0])
 # -----------------------------------------------------------------------------
-def build_pushrod_m3_heavy_duty(l_rod=50.00):
+def build_pushrod_m3_heavy_duty(l_rod=42.00):
     doc_name = "pushrod_m3_heavy_duty"
     try:
         App.closeDocument(doc_name)
@@ -444,7 +444,7 @@ if __name__ in ("__main__", "generate_head_cots"):
     build_mz996()
     build_mz996_horn(r_horn=20.0)
     build_mz996_disc()
-    build_pushrod_m3_heavy_duty(l_rod=50.00)
+    build_pushrod_m3_heavy_duty(l_rod=42.00)
     build_ultrasonic_us100()
     if __name__ == "__main__":
         sys.exit(0)

@@ -962,19 +962,19 @@ def build_insert_m2_ruthex():
 #     - Head Ø7.90 mm (R = 3.95 mm), 90° cone, SW 2.50 mm hex socket
 #     - Shank Ø3.20 mm minor CAD clearance (0.0000 mm^3 collision inside M4 nuts & Ø4.2 bores)
 # =============================================================================
-def build_screw_m4x20_countersunk():
-    doc_name = "screw_m4x20_countersunk"
+def build_screw_m4_countersunk(length, file_stem, obj_name):
+    doc_name = file_stem
     try:
         App.closeDocument(doc_name)
     except Exception:
         pass
     doc = App.newDocument(doc_name)
-    fcstd_path = f"{cots_models_dir}/screw_m4x20_countersunk.FCStd"
+    fcstd_path = f"{cots_models_dir}/{file_stem}.FCStd"
 
     rim = Part.makeCylinder(3.95, 0.15, App.Vector(0.0, 0.0, -0.15), App.Vector(0, 0, 1))
     cone = Part.makeCone(1.60, 3.95, 2.35, App.Vector(0.0, 0.0, -2.50), App.Vector(0, 0, 1))
-    shank = Part.makeCylinder(1.60, 17.15, App.Vector(0.0, 0.0, -19.65), App.Vector(0, 0, 1))
-    tip = Part.makeCone(1.25, 1.60, 0.35, App.Vector(0.0, 0.0, -20.00), App.Vector(0, 0, 1))
+    shank = Part.makeCylinder(1.60, length - 2.85, App.Vector(0.0, 0.0, -(length - 0.35)), App.Vector(0, 0, 1))
+    tip = Part.makeCone(1.25, 1.60, 0.35, App.Vector(0.0, 0.0, -length), App.Vector(0, 0, 1))
     solid = rim.fuse(cone).fuse(shank).fuse(tip)
 
     sw_hex = 2.50
@@ -987,8 +987,8 @@ def build_screw_m4x20_countersunk():
     hex_cut = Part.Face(Part.makePolygon(hex_pts)).extrude(App.Vector(0, 0, 1.95))
     solid = solid.cut(hex_cut).removeSplitter()
 
-    obj = doc.addObject("Part::Feature", "M4x20_Senkkopfschraube")
-    obj.Label = "DIN 7991 M4 x 20 mm Countersunk Screw (A2 Stainless, COTS)"
+    obj = doc.addObject("Part::Feature", obj_name)
+    obj.Label = f"DIN 7991 M4 x {length:.0f} mm Countersunk Screw (A2 Stainless, COTS)"
     obj.Shape = solid
     if hasattr(obj, "ViewObject") and obj.ViewObject:
         obj.ViewObject.ShapeColor = (0.78, 0.80, 0.84)
@@ -996,7 +996,15 @@ def build_screw_m4x20_countersunk():
     doc.recompute()
     doc.saveAs(fcstd_path)
     App.closeDocument(doc_name)
-    print(f"✔ Generated DIN 7991 M4 x 20 mm Countersunk Screw -> {fcstd_path}")
+    print(f"✔ Generated DIN 7991 M4 x {length:.0f} mm Countersunk Screw -> {fcstd_path}")
+
+
+def build_screw_m4x20_countersunk():
+    build_screw_m4_countersunk(20.0, "screw_m4x20_countersunk", "M4x20_Senkkopfschraube")
+
+
+def build_screw_m4x25_countersunk():
+    build_screw_m4_countersunk(25.0, "screw_m4x25_countersunk", "M4x25_Senkkopfschraube")
 
 
 # =============================================================================
@@ -1447,6 +1455,24 @@ def build_screw_m3x6_button_head():
     )
 
 
+def build_screw_m3x12_button_head():
+    build_screw_button_head_generic(
+        d_shank=2.94, r_head=2.80, h_head=1.65, h_rim=0.30, sw_hex=2.00, hex_depth=0.95, length=12.0,
+        file_stem="screw_m3x12_button_head",
+        obj_name="M3x12_Linsenkopfschraube",
+        label="ISO 7380 M3 x 12 mm Button-Head Screw (A2 Stainless, COTS)",
+    )
+
+
+def build_screw_m3x16_button_head():
+    build_screw_button_head_generic(
+        d_shank=2.94, r_head=2.80, h_head=1.65, h_rim=0.30, sw_hex=2.00, hex_depth=0.95, length=16.0,
+        file_stem="screw_m3x16_button_head",
+        obj_name="M3x16_Linsenkopfschraube",
+        label="ISO 7380 M3 x 16 mm Button-Head Screw (A2 Stainless, COTS)",
+    )
+
+
 def build_nut_m3_din934():
     """DIN 934 M3 Hex Nut (SW = 5.50 mm, H = 2.40 mm, M3 minor bore Ø2.50 mm).
     Origin (0, 0, 0) at bottom bearing face; nut extends +Z to Z = 2.40 mm.
@@ -1506,11 +1532,14 @@ BUILDERS = {
     "screw_m25x4_nylon_button_head": build_screw_m25x4_nylon_button_head,
     "insert_m2_ruthex": build_insert_m2_ruthex,
     "screw_m3x6_button_head": build_screw_m3x6_button_head,
+    "screw_m3x12_button_head": build_screw_m3x12_button_head,
+    "screw_m3x16_button_head": build_screw_m3x16_button_head,
     "screw_m3x6_countersunk": build_screw_m3x6_countersunk,
     "screw_m3x8_countersunk": build_screw_m3x8_countersunk,
     "screw_m3x10_countersunk": build_screw_m3x10_countersunk,
     "nut_m3_din934": build_nut_m3_din934,
     "screw_m4x20_countersunk": build_screw_m4x20_countersunk,
+    "screw_m4x25_countersunk": build_screw_m4x25_countersunk,
     "bolt_m4x20_hex": build_bolt_m4x20_hex,
     "bolt_m8x40_hex": build_bolt_m8x40_hex,
     "nut_m8_hex": build_nut_m8_hex,
