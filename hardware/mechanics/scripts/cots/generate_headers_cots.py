@@ -235,9 +235,12 @@ def build_ra_header_3x16():
     collar_w = 4.50
     collar_h = 3.00
 
-    # Collar sitting at Y in [-collar_w/2, collar_w/2], Z in [0, collar_h]
-    collar = Part.makeBox(len_x, collar_w, collar_h, App.Vector(-len_x / 2.0, -collar_w / 2.0, 0.0))
-    collar = collar.removeSplitter()
+    # 3-row color-coded PCA9685 servo shroud stripes (Yellow PWM / Red V+ / Black GND!)
+    # Collar total Y in [-collar_w/2, +collar_w/2], Z in [0, collar_h] -> split into 3 color bands along Z!
+    band_h = collar_h / 3.0
+    collar_gnd = Part.makeBox(len_x, collar_w, band_h, App.Vector(-len_x / 2.0, -collar_w / 2.0, 0.0))
+    collar_vcc = Part.makeBox(len_x, collar_w, band_h, App.Vector(-len_x / 2.0, -collar_w / 2.0, band_h))
+    collar_pwm = Part.makeBox(len_x, collar_w, band_h, App.Vector(-len_x / 2.0, -collar_w / 2.0, 2.0 * band_h))
 
     # 48 bent pins extending horizontally in +Y direction
     pin_horiz_len = 8.70
@@ -258,11 +261,17 @@ def build_ra_header_3x16():
     part = doc.addObject("App::Part", "Header")
     part.Label = label
 
-    obj_collar = doc.addObject("Part::Feature", "Collar")
-    obj_collar.Label = "Thermoplastic Collar (Black)"
-    obj_collar.Shape = collar
-    if hasattr(obj_collar, "ViewObject") and obj_collar.ViewObject:
-        obj_collar.ViewObject.ShapeColor = COLOR_BLACK
+    for cname, clbl, csh, ccol in [
+        ("Collar_GND", "GND Row Shroud (Black)", collar_gnd, (0.10, 0.10, 0.12)),
+        ("Collar_VCC", "V+ Servo Power Row Shroud (Red)", collar_vcc, (0.80, 0.14, 0.14)),
+        ("Collar_PWM", "PWM Signal Row Shroud (Yellow)", collar_pwm, (0.92, 0.76, 0.08)),
+    ]:
+        oc = doc.addObject("Part::Feature", cname)
+        oc.Label = clbl
+        oc.Shape = csh
+        if hasattr(oc, "ViewObject") and oc.ViewObject:
+            oc.ViewObject.ShapeColor = ccol
+        part.addObject(oc)
 
     obj_pins = doc.addObject("Part::Feature", "Pins")
     obj_pins.Label = "Gold Contact Pins (90°)"
@@ -270,7 +279,6 @@ def build_ra_header_3x16():
     if hasattr(obj_pins, "ViewObject") and obj_pins.ViewObject:
         obj_pins.ViewObject.ShapeColor = COLOR_GOLD
 
-    part.addObject(obj_collar)
     part.addObject(obj_pins)
 
     doc.recompute()

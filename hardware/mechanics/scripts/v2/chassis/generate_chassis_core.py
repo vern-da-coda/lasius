@@ -3,10 +3,11 @@
 Generate Lasius Two-Level Segmented Monocoque Central Core & Assembly v2 (FreeCAD 1.1+)
 =======================================================================================
 Architecture (Option 1 — Form-Fit 2-Level Split + 4x M3 x 50 mm Metal Tie-Rod Standoffs):
-  - Pure analytical G1-continuous 3D-printed monocoque central core spanning the 51.30 mm
-    vertical gap between Body_Bottom (Z = 2.00 mm) and Body_Top (Z = 53.30 mm), 100%
-    symmetric across X in [-84.5, +84.5 mm] with both Front (Head/Neck) and Rear
-    (Gaster / Power-Gaster G2) vertical dovetail sockets.
+#   - Pure analytical G1-continuous 3D-printed monocoque central core spanning the 51.30 mm
+#     vertical gap between Body_Bottom (Z = 2.00 mm) and Body_Top (Z = 53.30 mm), spanning
+#     X in [-84.5, +79.0 mm] with a compact centered Front Male Vertical Dovetail Key
+#     (allowing the 2x Z-stacked MZ996 neck servos to tuck 100% inside the CFRP plates!)
+#     and unchanged Rear Female Vertical Dovetail Socket (Gaster / Power-Gaster G2).
   - Horizontally segmented at parametric Z_SPLIT = 24.00 mm (underside of Intermediate Deck)
     so Level 1 (battery bay) can be iterated & reprinted independently (~52 g, ~1.5 h)
     without disturbing Level 2's bolted electronics — while eliminating 100% of interior
@@ -93,6 +94,16 @@ Z_TONGUE_RAMP_BOT = Z_LOWER_TOP - TONGUE_W  # 22.19 mm (exact 45° support-free 
 # External Bionic V-Shadow-Groove Bevel along Z_SPLIT
 SHADOW_BEVEL = 0.35       # 0.35 x 0.35 mm 45° bevel -> 1.25 mm min outer wall, zero elephant-foot!
 
+# Front / Rear Longitudinal Envelope (Front shortened to +79.00 mm for recessed 2x MZ996 neck servos!)
+X_FRONT = 79.00           # Clears PCA9685_Left (<=74.5) & 2S LiPo (<=72.0) with full 1.60 mm wall + tongue
+X_REAR = -84.50           # Unchanged for Gaster / Power-Gaster G2
+
+# Front Male Vertical Dovetail Key (projects cleanly into Head_Mount between MZ996 rear flange ears |Y|>=9.6!)
+FRONT_DT_X_THROAT = X_FRONT   # 79.00 mm
+FRONT_DT_X_BASE = 85.00       # 6.00 mm dovetail engagement depth (2.65 mm clear of MZ996 bodies X>=87.65)
+FRONT_DT_W_THROAT = 9.00      # |Y| <= 4.50 mm (leaves 1.70 mm solid walls flanking 5.60 mm cable tunnel)
+FRONT_DT_W_BASE = 12.60       # |Y| <= 6.30 mm (leaves 3.60 mm solid M3x6 flange screw depth in Head_Mount!)
+
 STANDOFFS = [
     (45.0, 30.0),
     (45.0, -30.0),
@@ -104,8 +115,8 @@ STANDOFFS = [
 # -----------------------------------------------------------------------------
 # Geometry Helpers
 # -----------------------------------------------------------------------------
-def make_rounded_rect_solid(x_min, x_max, y_min, y_max, r_corner, z_min, z_max):
-    """Constructs a filleted 3D solid prism in the X-Y plane extruded along Z."""
+def make_rounded_rect_wire_xy(x_min, x_max, y_min, y_max, r_corner, z_val=0.0):
+    """Constructs a closed filleted 2D Part.Wire in the X-Y plane at Z = z_val."""
     dx = x_max - x_min
     dy = y_max - y_min
     r = min(r_corner, dx / 2.0 - 0.1, dy / 2.0 - 0.1)
@@ -124,7 +135,7 @@ def make_rounded_rect_solid(x_min, x_max, y_min, y_max, r_corner, z_min, z_max):
         (x_min, y_max - r),
         (x_min + k, y_max - k),
     ]
-    v = [App.Vector(px, py, z_min) for px, py in pts]
+    v = [App.Vector(px, py, z_val) for px, py in pts]
     edges = [
         Part.makeLine(v[0], v[1]),
         Part.Edge(Part.ArcOfCircle(v[1], v[2], v[3])),
@@ -135,8 +146,60 @@ def make_rounded_rect_solid(x_min, x_max, y_min, y_max, r_corner, z_min, z_max):
         Part.makeLine(v[9], v[10]),
         Part.Edge(Part.ArcOfCircle(v[10], v[11], v[0])),
     ]
-    face = Part.Face(Part.Wire(edges))
+    return Part.Wire(edges)
+
+
+def make_rounded_rect_solid(x_min, x_max, y_min, y_max, r_corner, z_min, z_max):
+    """Constructs a filleted 3D solid prism in the X-Y plane extruded along Z."""
+    face = Part.Face(make_rounded_rect_wire_xy(x_min, x_max, y_min, y_max, r_corner, z_min))
     return face.extrude(App.Vector(0.0, 0.0, z_max - z_min))
+
+
+def make_rounded_rect_chamfer_z(x_min, x_max, y_min, y_max, r_corner, z_surf, out_dir, c=0.50, overshoot=0.60):
+    """Exact analytical 45° chamfer frustum cutter for a rounded-rect aperture at Z = z_surf.
+    out_dir = +1.0 chamfers an upward-facing rim; out_dir = -1.0 chamfers a downward-facing rim.
+    """
+    d = c + overshoot
+    w_in = make_rounded_rect_wire_xy(x_min, x_max, y_min, y_max, r_corner, z_surf - out_dir * c)
+    w_out = make_rounded_rect_wire_xy(x_min - d, x_max + d, y_min - d, y_max + d, r_corner + d, z_surf + out_dir * overshoot)
+    return Part.makeLoft([w_in, w_out], True, True)
+
+
+def apply_convex_chamfer(solid, label, size, pred):
+    """Safely applies a 45° chamfer to convex sharp edges matching pred(e, mid, bb)."""
+    edges = []
+    for e in solid.Edges:
+        faces = solid.ancestorsOfType(e, Part.Face)
+        if len(faces) != 2:
+            continue
+        mid = e.valueAt(0.5 * (e.FirstParameter + e.LastParameter))
+        bb = e.BoundBox
+        if not pred(e, mid, bb):
+            continue
+        try:
+            u1, v1 = faces[0].Surface.parameter(mid)
+            n1 = faces[0].normalAt(u1, v1)
+            u2, v2 = faces[1].Surface.parameter(mid)
+            n2 = faces[1].normalAt(u2, v2)
+            ang = math.degrees(math.acos(max(-1.0, min(1.0, n1.dot(n2)))))
+            if ang < 25.0:
+                continue
+            n_avg = n1 + n2
+            if n_avg.Length < 1e-6:
+                continue
+            n_avg.normalize()
+            if solid.isInside(mid - n_avg * 0.12, 0.01, False) and not solid.isInside(mid + n_avg * 0.12, 0.01, False):
+                edges.append(e)
+        except Exception:
+            continue
+    if not edges:
+        print(f"  [WARN] {label}: 0 edges matched")
+        return solid
+    cand = solid.makeChamfer(size, edges)
+    if not cand.isValid() or len(cand.Solids) != 1:
+        raise RuntimeError(f"Chamfer '{label}' ({len(edges)} edges @ {size} mm) produced invalid solid: valid={cand.isValid()}, solids={len(cand.Solids)}")
+    print(f"  ✔ Chamfer {label}: {len(edges)} edges @ {size:.2f} mm x 45°")
+    return cand
 
 
 def make_dovetail_prism(x_throat, x_base, w_throat, w_base, z_min, z_max, x_overshoot=0.0):
@@ -277,16 +340,22 @@ Rw = Yw - 29.0  # 98.2434 mm
 d_we = math.hypot(45.0, Yw - 30.0)
 T_we_x = 45.0 * (1.0 - R_ear / d_we)
 T_we_y = 30.0 + (Yw - 30.0) * (R_ear / d_we)
-y_f84 = 65.0 - math.sqrt(45.0**2 - (86.0 - 84.5)**2)
+y_f_front = 65.0 - math.sqrt(45.0**2 - (86.0 - X_FRONT)**2)
+y_r_rear = 65.0 - math.sqrt(45.0**2 - (86.0 - abs(X_REAR))**2)
 
-p_f0    = App.Vector( 84.50, 0.0, 0.0)
-p_f1    = App.Vector( 84.50, y_f84, 0.0)
-p_tfc   = App.Vector( T_fc_x, T_fc_y, 0.0)
-p_twe   = App.Vector( T_we_x, T_we_y, 0.0)
-p_twe_r = App.Vector(-T_we_x, T_we_y, 0.0)
-p_tfc_r = App.Vector(-T_fc_x, T_fc_y, 0.0)
-p_r1    = App.Vector(-84.50, y_f84, 0.0)
-p_r0    = App.Vector(-84.50, 0.0, 0.0)
+REAR_CORNER_CHAMF = 0.80  # 0.80 mm x 45° bevel on exposed rear vertical corners (clear of r_boss |Y|<=14.0!)
+x_r_arc = X_REAR + REAR_CORNER_CHAMF
+y_r_arc = 65.0 - math.sqrt(45.0**2 - (86.0 - abs(x_r_arc))**2)
+
+p_f0     = App.Vector(X_FRONT, 0.0, 0.0)
+p_f1     = App.Vector(X_FRONT, y_f_front, 0.0)
+p_tfc    = App.Vector( T_fc_x, T_fc_y, 0.0)
+p_twe    = App.Vector( T_we_x, T_we_y, 0.0)
+p_twe_r  = App.Vector(-T_we_x, T_we_y, 0.0)
+p_tfc_r  = App.Vector(-T_fc_x, T_fc_y, 0.0)
+p_r1_arc = App.Vector(x_r_arc, y_r_arc, 0.0)
+p_r1_b   = App.Vector(X_REAR, y_r_rear - REAR_CORNER_CHAMF, 0.0)
+p_r0     = App.Vector(X_REAR, 0.0, 0.0)
 
 upper_edges = [
     Part.makeLine(p_f0, p_f1),
@@ -294,8 +363,9 @@ upper_edges = [
     Part.Edge(Part.ArcOfCircle(p_tfc, arc_mid_by_angle(45.0, 30.0, R_ear, p_tfc, p_twe, ccw=True), p_twe)),
     Part.Edge(Part.ArcOfCircle(p_twe, arc_mid_by_angle(0.0, Yw, Rw, p_twe, p_twe_r, ccw=False), p_twe_r)),
     Part.Edge(Part.ArcOfCircle(p_twe_r, arc_mid_by_angle(-45.0, 30.0, R_ear, p_twe_r, p_tfc_r, ccw=True), p_tfc_r)),
-    Part.Edge(Part.ArcOfCircle(p_tfc_r, arc_mid_by_angle(-86.0, 65.0, 45.0, p_tfc_r, p_r1, ccw=False), p_r1)),
-    Part.makeLine(p_r1, p_r0),
+    Part.Edge(Part.ArcOfCircle(p_tfc_r, arc_mid_by_angle(-86.0, 65.0, 45.0, p_tfc_r, p_r1_arc, ccw=False), p_r1_arc)),
+    Part.makeLine(p_r1_arc, p_r1_b),
+    Part.makeLine(p_r1_b, p_r0),
 ]
 
 lower_edges = []
@@ -338,13 +408,13 @@ notch_inner_2d = outer_2d_face.Faces[0].makeOffset2D(-(T_WALL + TONGUE_CLEAR_XY 
 notch_band_2d = inner_2d_face.cut(notch_inner_2d)
 
 # 5x Strategic Perimeter Alignment Tongue Windows (100% clear of LiPo, PCA9685, Sensor Hub, deck slots, saddles):
-#   1. Front Bulkhead:       X in [+78.0, +84.5], Y in [-13.5, +13.5] (27.0 mm span)
+#   1. Front Bulkhead:       X in [+75.0, +79.0], Y in [-13.5, +13.5] (27.0 mm span, clears PCA9685 <=74.5!)
 #   2. Rear Left Flanking:   X in [-84.5, -78.0], Y in [+11.0, +16.5] (clear of rear_pwr_slot |Y|<=9.0)
 #   3. Rear Right Flanking:  X in [-84.5, -78.0], Y in [-16.5, -11.0]
 #   4. Left Middle Waist:    X in [-11.0, +11.0], Y in [+22.0, +32.0] (22.0 mm curved span bracing waist!)
 #   5. Right Middle Waist:   X in [-11.0, +11.0], Y in [-32.0, -22.0]
 TONGUE_WINDOWS = [
-    ( 78.00,  84.50, -13.50,  13.50),   # 1. Front Bulkhead
+    ( 75.00, X_FRONT, -13.50,  13.50),  # 1. Front Bulkhead
     (-84.50, -78.00,  11.00,  16.50),   # 2. Rear Left Flanking
     (-84.50, -78.00, -16.50, -11.00),   # 3. Rear Right Flanking
     (-11.00,  11.00,  22.00,  32.00),   # 4. Left Middle Waist
@@ -403,10 +473,11 @@ def build_chassis_core_lower():
     hull = outer_2d_face.extrude(App.Vector(0.0, 0.0, h_lower))
     hull.translate(App.Vector(0.0, 0.0, Z_BASE))
 
-    win_plug_lower = Part.makeBox(159.80, 49.80, 1.98, App.Vector(-79.90, -24.90, 0.02))
+    win_plug_len = (X_FRONT - 0.10) - (-79.90)  # 158.80 mm (X in [-79.90, +78.90], flush inside X_FRONT!)
+    win_plug_lower = Part.makeBox(win_plug_len, 49.80, 1.98, App.Vector(-79.90, -24.90, 0.02))
     hull_z_bridge = outer_2d_face.extrude(App.Vector(0.0, 0.0, 1.70))
     hull_z_bridge.translate(App.Vector(0.0, 0.0, 1.96))
-    win_plug_bridge = Part.makeBox(159.80, 49.80, 1.64, App.Vector(-79.90, -24.90, 1.98)).common(hull_z_bridge)
+    win_plug_bridge = Part.makeBox(win_plug_len, 49.80, 1.64, App.Vector(-79.90, -24.90, 1.98)).common(hull_z_bridge)
     solid = hull.fuse(win_plug_bridge).fuse(win_plug_lower)
 
     # 1.2 Open-Top Level 1 Tub Cavity (Z = 3.62 .. 25.00 mm)
@@ -490,30 +561,57 @@ def build_chassis_core_lower():
         solid = solid.fuse(rib_solid)
 
     # 1.6 Floor Apertures through Bottom Sealing Plate (Battery Hatch + Rear ToF Cable Slot)
-    bat_service_cut = make_rounded_rect_solid(-40.0, 76.0, -19.0, 19.0, 4.5, -0.50, 4.50)
+    #     with analytical 45° protective bevels on both inner (Z=3.62) & lower (Z=0.02) rims!
+    bat_service_cut = make_rounded_rect_solid(-40.0, 75.0, -19.0, 19.0, 4.5, -0.50, 4.50)
+    bat_chamf_top = make_rounded_rect_chamfer_z(-40.0, 75.0, -19.0, 19.0, 4.5, 3.62, +1.0, c=0.50)
+    bat_chamf_bot = make_rounded_rect_chamfer_z(-40.0, 75.0, -19.0, 19.0, 4.5, 0.02, -1.0, c=0.45)
     tof_ch = make_rounded_rect_solid(-67.5, -49.5, -10.0, -5.0, 1.5, -0.50, 4.50)
-    solid = solid.cut(bat_service_cut).cut(tof_ch)
+    tof_chamf_top = make_rounded_rect_chamfer_z(-67.5, -49.5, -10.0, -5.0, 1.5, 3.62, +1.0, c=0.45)
+    tof_chamf_bot = make_rounded_rect_chamfer_z(-67.5, -49.5, -10.0, -5.0, 1.5, 0.02, -1.0, c=0.45)
+    solid = (
+        solid.cut(bat_service_cut)
+             .cut(bat_chamf_top)
+             .cut(bat_chamf_bot)
+             .cut(tof_ch)
+             .cut(tof_chamf_top)
+             .cut(tof_chamf_bot)
+    )
 
-    # 1.7 Front & Rear Vertical Dovetail Bosses (Lower segment: Z = 2.02 .. 23.99 mm, pocket Z >= 6.00)
-    f_boss = make_filleted_boss(84.00, 92.50, 14.00, 2.50, Z_BASE, Z_LOWER_TOP)
+    # 1.7 Rear Female Vertical Dovetail Socket (unchanged for Gaster / Power-Gaster G2)
     r_boss = make_filleted_boss(-84.00, -92.50, 14.00, 2.50, Z_BASE, Z_LOWER_TOP)
-    solid = solid.fuse(f_boss).fuse(r_boss)
+    solid = solid.fuse(r_boss)
 
-    f_cut = make_dovetail_prism(92.50, 85.50, 14.00, 22.00, 6.00, Z_LOWER_TOP + 1.0, x_overshoot=2.0)
     r_cut = make_dovetail_prism(-92.50, -85.50, 14.00, 22.00, 6.00, Z_LOWER_TOP + 1.0, x_overshoot=-2.0)
-    # 0.25 mm anti-snag relief step at seam top of Lower dovetail socket (Z = 23.74 .. 23.99 mm)
-    f_chamf = make_dovetail_prism(92.50, 85.25, 14.50, 22.50, Z_LOWER_TOP - 0.25, Z_LOWER_TOP + 0.10, x_overshoot=2.0)
+    # 0.25 mm anti-snag relief step at seam top of Lower rear dovetail socket (Z = 23.74 .. 23.99 mm)
     r_chamf = make_dovetail_prism(-92.50, -85.25, 14.50, 22.50, Z_LOWER_TOP - 0.25, Z_LOWER_TOP + 0.10, x_overshoot=-2.0)
-    solid = solid.cut(f_cut).cut(r_cut).cut(f_chamf).cut(r_chamf)
+    solid = solid.cut(r_cut).cut(r_chamf)
 
     # 1.8 External 0.35 mm 45° Bionic V-Shadow-Groove Bevel around Outer Hull Rim
     solid = solid.cut(bevel_cut_lower)
+
+    # 1.8b Front Centered Male Vertical Dovetail Key (fused AFTER outer rim bevel so neck stays 100% solid!)
+    f_key_lo = make_dovetail_prism(
+        FRONT_DT_X_THROAT, FRONT_DT_X_BASE, FRONT_DT_W_THROAT, FRONT_DT_W_BASE,
+        Z_BASE, Z_LOWER_TOP, x_overshoot=-1.20,
+    )
+    solid = solid.fuse(f_key_lo)
 
     # 1.9 Cut 4x Continuous Ø5.25 mm Through-Bores for M3 x 50 mm Metal Standoff Sleeves (LAST!)
     for sx, sy in STANDOFFS:
         bore = Part.makeCylinder(R_STANDOFF_BORE, 32.0, App.Vector(sx, sy, 0.0), App.Vector(0, 0, 1))
         solid = solid.cut(bore)
 
+    solid = solid.removeSplitter()
+
+    # 1.10 Free-Edge 45° Protective Chamfers (strictly avoiding Body_Bottom, Z_SPLIT, Front/Rear mating seams!)
+    solid = apply_convex_chamfer(
+        solid, "Lower bulkhead wireway arch", 0.45,
+        lambda e, m, bb: (abs(m.x + 42.5) < 0.1 or abs(m.x + 40.5) < 0.1) and abs(m.y) <= 12.2 and bb.ZMax < 23.5 and bb.ZMin > 3.7,
+    )
+    solid = apply_convex_chamfer(
+        solid, "Lower LiPo stop ribs", 0.40,
+        lambda e, m, bb: (abs(m.x + 2.2) < 0.1 or abs(m.x + 0.6) < 0.1) and 9.8 <= abs(m.y) <= 19.4 and bb.ZMax < 23.8 and bb.ZMin > 3.7,
+    )
     solid = solid.removeSplitter()
 
     part_obj = doc.addObject("Part::Feature", "Chassis_Core_Lower")
@@ -571,7 +669,7 @@ def build_chassis_core_upper():
 
     # 2.3 Pass-Through Wire Slots in Intermediate Deck (Z = 23.50 .. 26.50 mm)
     tof_slot = make_rounded_rect_solid(-19.0, -13.0, -23.0, -17.0, 1.5, Z_SPLIT - 0.50, Z_DECK_TOP + 0.50)
-    pwr_mid_slot = make_rounded_rect_solid(-21.0, -15.0, 17.0, 23.0, 1.5, Z_SPLIT - 0.50, Z_DECK_TOP + 0.50)
+    pwr_mid_slot = make_rounded_rect_solid(-21.0, -15.0, 21.0, 26.5, 1.5, Z_SPLIT - 0.50, Z_DECK_TOP + 0.50)
     rear_pwr_slot = make_rounded_rect_solid(-81.0, -76.5, -9.0, 9.0, 1.8, Z_SPLIT - 0.50, Z_DECK_TOP + 0.50)
     solid = solid.cut(tof_slot).cut(pwr_mid_slot).cut(rear_pwr_slot)
 
@@ -593,42 +691,38 @@ def build_chassis_core_upper():
             s_ch2 = Part.makeBox(1.30, 2.80, 8.0, App.Vector(x_sad + 1.50, ys - 1.40, Z_SPLIT))
             solid = solid.cut(s_ch1).cut(s_ch2)
 
-    # 2.5 Integrated M2.5 PCB Screw Bosses on Intermediate Deck (Z = 26.00 .. 27.98 mm)
+    # 2.5 Integrated PCB Screw Bosses on Intermediate Deck (Z = 26.00 .. 27.98 mm)
+    #     - 8x PCA9685 bosses (Y = ±7.00 mm): Ø1.70 mm (R=0.85) M2 pilot bores -> ISO 7380 M2x5 clears 6-pin I2C shroud!
+    #     - 2x Sensor Hub bosses (0.0, ±13.0): Ø2.05 mm (R=1.025) M2.5 pilot bores -> ISO 7380 M2.5x5!
+    PCA_Y_OFFSET = 7.00
     boss_h = 1.98
     bosses = [
-        # Front PCA9685 (center: 43.25, -3.00, pattern: 56.0 x 19.0)
-        (43.25 + 28.00, -3.00 + 9.50),
-        (43.25 + 28.00, -3.00 - 9.50),
-        (43.25 - 28.00, -3.00 + 9.50),
-        (43.25 - 28.00, -3.00 - 9.50),
-        # Rear PCA9685 (center: -43.25, +3.00, pattern: 56.0 x 19.0)
-        (-43.25 + 28.00, 3.00 + 9.50),
-        (-43.25 + 28.00, 3.00 - 9.50),
-        (-43.25 - 28.00, 3.00 + 9.50),
-        (-43.25 - 28.00, 3.00 - 9.50),
-        # Center Sensor Hub / TCA9548A (0.0, ±13.0)
-        (0.00,  13.00),
-        (0.00, -13.00),
+        # Front PCA9685 (center: +43.25, -7.00, pattern: 56.0 x 19.0, M2)
+        (43.25 + 28.00, -PCA_Y_OFFSET + 9.50, 0.85),
+        (43.25 + 28.00, -PCA_Y_OFFSET - 9.50, 0.85),
+        (43.25 - 28.00, -PCA_Y_OFFSET + 9.50, 0.85),
+        (43.25 - 28.00, -PCA_Y_OFFSET - 9.50, 0.85),
+        # Rear PCA9685 (center: -43.25, +7.00, pattern: 56.0 x 19.0 — exact 180° point-symmetry, M2!)
+        (-43.25 + 28.00, +PCA_Y_OFFSET + 9.50, 0.85),
+        (-43.25 + 28.00, +PCA_Y_OFFSET - 9.50, 0.85),
+        (-43.25 - 28.00, +PCA_Y_OFFSET + 9.50, 0.85),
+        (-43.25 - 28.00, +PCA_Y_OFFSET - 9.50, 0.85),
+        # Center Sensor Hub / TCA9548A (0.0, ±13.0, M2.5)
+        (0.00,  13.00, 1.025),
+        (0.00, -13.00, 1.025),
     ]
-    for bx, by in bosses:
+    for bx, by, r_bore in bosses:
         boss = Part.makeCylinder(2.60, boss_h, App.Vector(bx, by, Z_DECK_TOP), App.Vector(0, 0, 1))
-        bore = Part.makeCylinder(1.025, DECK_THICKNESS + boss_h + 0.5, App.Vector(bx, by, Z_SPLIT), App.Vector(0, 0, 1))
+        bore = Part.makeCylinder(r_bore, DECK_THICKNESS + boss_h + 0.5, App.Vector(bx, by, Z_SPLIT), App.Vector(0, 0, 1))
         solid = solid.fuse(boss).cut(bore)
 
-    # 2.6 Front & Rear Vertical Dovetail Sockets (Upper segment: Z = 24.01 .. 53.28 mm) + Cable Tunnels
-    f_boss = make_filleted_boss(84.00, 92.50, 14.00, 2.50, Z_UPPER_BOT, Z_TOP)
+    # 2.6 Rear Vertical Dovetail Socket (Upper segment: Z = 24.01 .. 53.28 mm, unchanged for Gaster)
     r_boss = make_filleted_boss(-84.00, -92.50, 14.00, 2.50, Z_UPPER_BOT, Z_TOP)
-    solid = solid.fuse(f_boss).fuse(r_boss)
+    solid = solid.fuse(r_boss)
 
-    f_cut = make_dovetail_prism(92.50, 85.50, 14.00, 22.00, Z_UPPER_BOT - 1.0, Z_TOP + 2.0, x_overshoot=2.0)
     r_cut = make_dovetail_prism(-92.50, -85.50, 14.00, 22.00, Z_UPPER_BOT - 1.0, Z_TOP + 2.0, x_overshoot=-2.0)
-    f_chamf = make_dovetail_prism(92.50, 85.25, 14.50, 22.50, Z_UPPER_BOT - 0.10, Z_UPPER_BOT + 0.25, x_overshoot=2.0)
     r_chamf = make_dovetail_prism(-92.50, -85.25, 14.50, 22.50, Z_UPPER_BOT - 0.10, Z_UPPER_BOT + 0.25, x_overshoot=-2.0)
-    solid = solid.cut(f_cut).cut(r_cut).cut(f_chamf).cut(r_chamf)
-
-    cable_cut_front = Part.makeBox(20.00, 12.00, 8.00, App.Vector(80.00, -6.00, Z_DECK_TOP + 2.00))
-    cable_cut_rear = Part.makeBox(20.00, 16.00, 10.00, App.Vector(-95.00, -8.00, Z_DECK_TOP + 1.00))
-    solid = solid.cut(cable_cut_front).cut(cable_cut_rear)
+    solid = solid.cut(r_cut).cut(r_chamf)
 
     # 2.7 5x Through-Deck Female Alignment Tongue Notches (Z = 24.01 .. 26.05 mm -> 0.0 mm overhang!)
     #     Preserves full 1.60 mm outer hull wall; 0.15 mm slip-fit clearance on all sides of Lower tongues!
@@ -639,6 +733,25 @@ def build_chassis_core_upper():
 
     # 2.8 External 0.35 mm 45° Bionic V-Shadow-Groove Bevel around Outer Hull Bottom Rim (prevents elephant-foot!)
     solid = solid.cut(bevel_cut_upper)
+
+    # 2.8b Front Centered Male Vertical Dovetail Key (fused AFTER rim bevel) + Front/Rear Cable Tunnels
+    f_key_hi = make_dovetail_prism(
+        FRONT_DT_X_THROAT, FRONT_DT_X_BASE, FRONT_DT_W_THROAT, FRONT_DT_W_BASE,
+        Z_UPPER_BOT, Z_TOP, x_overshoot=-1.20,
+    )
+    solid = solid.fuse(f_key_hi)
+
+    # Support-free 45° arched front cable tunnel (W=5.60 mm -> leaves 1.70 mm solid dovetail throat walls!)
+    fc_pts = [
+        App.Vector(74.00, -2.80, Z_DECK_TOP + 2.50),
+        App.Vector(74.00, +2.80, Z_DECK_TOP + 2.50),
+        App.Vector(74.00, +2.80, Z_DECK_TOP + 8.50),
+        App.Vector(74.00,  0.00, Z_DECK_TOP + 11.30),
+        App.Vector(74.00, -2.80, Z_DECK_TOP + 8.50),
+    ]
+    cable_cut_front = Part.Face(Part.makePolygon(fc_pts + [fc_pts[0]])).extrude(App.Vector(14.00, 0.0, 0.0))
+    cable_cut_rear = Part.makeBox(20.00, 16.00, 10.00, App.Vector(-95.00, -8.00, Z_DECK_TOP + 1.00))
+    solid = solid.cut(cable_cut_front).cut(cable_cut_rear)
 
     # 2.9 4x Recessed Pillar Centering Sockets (Ø8.60 x 2.49 mm + support-free 45° conical roof)
     #     + Continuous Ø5.25 mm Standoff Through-Bores (LAST!)
@@ -658,6 +771,41 @@ def build_chassis_core_upper():
         )
         solid = solid.cut(socket_cyl).cut(socket_roof).cut(bore)
 
+    solid = solid.removeSplitter()
+
+    # 2.10 Free-Edge 45° Protective & Tactile Chamfers (strictly avoiding Body_Top, Z_SPLIT, Front/Rear mating seams!)
+    #      - 4x Organic bionic inter-leg cable ports (outer 0.50 mm + inner 0.40 mm across curved G1 waist)
+    #      - 3x Intermediate Deck pass-through wire slots (top & bottom rims, 0.50 mm)
+    #      - 8x Micro-zip-tie saddle slots (top & bottom rims, 0.35 mm)
+    #      - Front & rear arched cable tunnel mouths (0.45 mm)
+    solid = apply_convex_chamfer(
+        solid, "Upper 4x organic cable ports (outer)", 0.50,
+        lambda e, m, bb: 25.0 <= abs(m.x) <= 39.8 and 28.0 <= m.z <= 40.5 and abs(m.y) > 25.0 and abs(math.hypot(m.x, Yw - abs(m.y)) - Rw) < 0.3,
+    )
+    solid = apply_convex_chamfer(
+        solid, "Upper 4x organic cable ports (inner)", 0.40,
+        lambda e, m, bb: 25.0 <= abs(m.x) <= 39.8 and 28.0 <= m.z <= 40.5 and abs(m.y) > 25.0 and abs(math.hypot(m.x, Yw - abs(m.y)) - (Rw + T_WALL)) < 0.3,
+    )
+    solid = apply_convex_chamfer(
+        solid, "Upper 3x deck wire slots", 0.50,
+        lambda e, m, bb: bb.ZLength < 0.05 and (abs(m.z - Z_DECK_TOP) < 0.05 or abs(m.z - Z_UPPER_BOT) < 0.05) and (
+            (-19.2 <= m.x <= -12.8 and -23.2 <= m.y <= -16.8) or
+            (-21.2 <= m.x <= -14.8 and  20.8 <= m.y <=  26.7) or
+            (-81.2 <= m.x <= -76.3 and  -9.2 <= m.y <=   9.2)
+        ),
+    )
+    solid = apply_convex_chamfer(
+        solid, "Upper 8x zip-tie saddles", 0.35,
+        lambda e, m, bb: bb.ZLength < 0.05 and (abs(m.z - Z_DECK_TOP) < 0.05 or abs(m.z - Z_UPPER_BOT) < 0.05) and (27.5 <= abs(m.x) <= 37.5) and (25.0 <= abs(m.y) <= 29.0),
+    )
+    solid = apply_convex_chamfer(
+        solid, "Upper front cable tunnel mouths", 0.45,
+        lambda e, m, bb: (abs(m.x - 77.40) < 0.15 or abs(m.x - FRONT_DT_X_BASE) < 0.15) and abs(m.y) <= 3.0 and 28.0 <= m.z <= 37.6,
+    )
+    solid = apply_convex_chamfer(
+        solid, "Upper rear cable tunnel mouths", 0.45,
+        lambda e, m, bb: (abs(m.x + 82.90) < 0.15 or abs(m.x + 85.50) < 0.15) and abs(m.y) <= 8.2 and 26.8 <= m.z <= 37.2,
+    )
     solid = solid.removeSplitter()
 
     part_obj = doc.addObject("Part::Feature", "Chassis_Core_Upper")
@@ -712,6 +860,8 @@ doc_pca = App.openDocument(f"{cots_dir}/pca9685_board.FCStd")
 doc_hub = App.openDocument(f"{models_dir}/sensor_hub_board.FCStd")
 doc_tca = App.openDocument(f"{cots_dir}/tca9548a_board.FCStd")
 doc_bat = App.openDocument(f"{cots_dir}/battery_lipo_2s.FCStd")
+doc_s_m2 = App.openDocument(f"{cots_dir}/screw_m2_button_head.FCStd")
+doc_s_m25 = App.openDocument(f"{cots_dir}/screw_m25x5_button_head.FCStd")
 
 asm_part = doc_asm.addObject("App::Part", "Chassis_Core_Assembly")
 asm_part.Label = "Lasius Segmented Monocoque Central Core Assembly (v2)"
@@ -770,13 +920,13 @@ for tag, (sx, sy) in zip(["FL", "FR", "RL", "RR"], STANDOFFS):
         parent=st_grp,
     )
 
-# 2. Front PCA9685 Board at X = +43.25 mm, Y = -3.00 mm, Z = Z_DECK_TOP + 2.00 mm
+# 2. Front PCA9685 Board at X = +43.25 mm, Y = -7.00 mm, Z = Z_DECK_TOP + 2.00 mm (+4 mm DuPont plug room!)
 z_pcb = Z_DECK_TOP + 2.00
-p_pca_front = App.Placement(App.Vector(43.25, -3.00, z_pcb), App.Rotation(App.Vector(0, 0, 1), 0.0))
+p_pca_front = App.Placement(App.Vector(43.25, -7.00, z_pcb), App.Rotation(App.Vector(0, 0, 1), 0.0))
 make_link("Board_PCA9685_Left", "2. PCA9685 Front (Horizontal, Pins +Y Left, Clamps UP)", doc_pca.PCA9685_Board, p_pca_front, None)
 
-# 3. Rear PCA9685 Board at X = -43.25 mm, Y = +3.00 mm, Z = z_pcb
-p_pca_rear = App.Placement(App.Vector(-43.25, 3.00, z_pcb), App.Rotation(App.Vector(0, 0, 1), 180.0))
+# 3. Rear PCA9685 Board at X = -43.25 mm, Y = +7.00 mm, Z = z_pcb (180° point-symmetric around Sensor Hub!)
+p_pca_rear = App.Placement(App.Vector(-43.25, 7.00, z_pcb), App.Rotation(App.Vector(0, 0, 1), 180.0))
 make_link("Board_PCA9685_Right", "3. PCA9685 Rear (Horizontal, Pins -Y Right, Clamps UP)", doc_pca.PCA9685_Board, p_pca_rear, None)
 
 # 4. Sensor Hub & 3.3V/GND Distribution Carrier Board seated on Intermediate Deck bosses
@@ -790,14 +940,52 @@ make_link("Board_TCA9548A", "5. TCA9548A I2C Multiplexer (Seated in Hub Sockets)
 
 # 6. 2S LiPo Battery Pack positioned Forward-Center for CoG balance against rear Top-Deck UBECs
 p_bat = App.Placement(App.Vector(36.00, 0.0, 3.75), App.Rotation())
-make_link("Battery_LiPo_2S", "6. 2S 7.4V LiPo Battery Pack (CoG-Balanced Front-Center, Ovonic 72x33x18mm)", doc_bat.Battery_LiPo_2S, p_bat, COLOR_BAT)
+make_link("Battery_LiPo_2S", "6. 2S 7.4V LiPo Battery Pack (CoG-Balanced Front-Center, Ovonic 72x33x18mm)", doc_bat.Battery_LiPo_2S, p_bat, None)
+
+# 7. 10x Core Intermediate-Deck PCB Mounting Screws (8x ISO 7380 M2x5 PCA9685 + 2x ISO 7380 M2.5x5 Sensor Hub)
+pcb_scr_grp = doc_asm.addObject("App::Part", "Core_PCB_Screws")
+pcb_scr_grp.Label = "7. 10x Core PCB Screws (8x ISO 7380 M2x5 PCA9685 + 2x M2.5x5 Sensor Hub)"
+for o in pcb_scr_grp.Origin.OutList:
+    if hasattr(o, "Visibility"):
+        o.Visibility = False
+pcb_scr_grp.Origin.Visibility = False
+pcb_scr_grp.Visibility = True
+asm_part.addObject(pcb_scr_grp)
+
+z_scr_pcb = z_pcb + 1.62  # 0.02 mm above 1.60 mm PCB top (29.62 mm -> tip at 24.62 mm, clear of Level 1!)
+COLOR_STEEL = (0.78, 0.80, 0.84)
+for side_tag, cx, cy in [("Left", +43.25, -7.00), ("Right", -43.25, +7.00)]:
+    for idx, (dx, dy) in enumerate([(+28.0, +9.5), (+28.0, -9.5), (-28.0, +9.5), (-28.0, -9.5)], start=1):
+        make_link(
+            f"PCA9685_{side_tag}_Screw_M2_{idx}",
+            f"PCA9685 {side_tag} Screw #{idx} (ISO 7380 M2x5)",
+            doc_s_m2.M2_Linsenkopfschraube,
+            App.Placement(App.Vector(cx + dx, cy + dy, z_scr_pcb), App.Rotation()),
+            COLOR_STEEL,
+            parent=pcb_scr_grp,
+        )
+for idx, hy in enumerate((+13.00, -13.00), start=1):
+    make_link(
+        f"Sensor_Hub_Screw_M25_{idx}",
+        f"Sensor Hub Screw #{idx} (ISO 7380 M2.5x5)",
+        doc_s_m25.M25x5_Linsenkopfschraube,
+        App.Placement(App.Vector(0.0, hy, z_scr_pcb), App.Rotation()),
+        COLOR_STEEL,
+        parent=pcb_scr_grp,
+    )
 
 doc_asm.recompute()
 doc_asm.save()
 print(f"✔ Saved Segmented Monocoque Assembly -> {fcstd_asm_path}")
 
-# Verify 0.0000 mm^3 collisions across ALL components (Lower, Upper, 4x Standoffs, PCBs, LiPo)
-mating_pairs = {("Board_Sensor_Hub", "Board_TCA9548A"), ("Board_TCA9548A", "Board_Sensor_Hub")}
+# Verify 0.0000 mm^3 collisions across ALL components (Lower, Upper, 4x Standoffs, PCBs, LiPo, PCB Screws)
+mating_pairs = {
+    ("Board_Sensor_Hub", "Board_TCA9548A"),
+    ("Board_TCA9548A", "Board_Sensor_Hub"),
+    # Intentional self-tapping thread bite into Upper Intermediate Deck PETG pilot bores (still checks ALL PCBs, headers & Lower!)
+    ("Core_PCB_Screws", "Chassis_Core_Upper"),
+    ("Chassis_Core_Upper", "Core_PCB_Screws"),
+}
 
 items = [(o.Name, o.Shape) for o in asm_part.Group if hasattr(o, "Shape") and not o.Shape.isNull()]
 max_coll = 0.0

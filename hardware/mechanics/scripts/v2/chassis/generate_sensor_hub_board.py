@@ -77,28 +77,47 @@ hole1 = Part.makeCylinder(hole_r, 5.0, App.Vector(0.0, 13.0, -1.0), App.Vector(0
 hole2 = Part.makeCylinder(hole_r, 5.0, App.Vector(0.0, -13.0, -1.0), App.Vector(0, 0, 1))
 pcb_solid = pcb_solid.cut(hole1).cut(hole2).removeSplitter()
 
-# 3. Decoupling Capacitors (10 µF electrolytic + 100 nF ceramic)
-cap_elec = Part.makeCylinder(2.0, 5.0, App.Vector(-8.80, 18.0, t_pcb), App.Vector(0, 0, 1))
+# 3. Decoupling Capacitors (10 µF electrolytic body + aluminum cap top + 100 nF tan MLCC ceramic)
+cap_elec_body = Part.makeCylinder(2.0, 4.6, App.Vector(-8.80, 18.0, t_pcb), App.Vector(0, 0, 1))
+cap_elec_top = Part.makeCylinder(1.92, 0.4, App.Vector(-8.80, 18.0, t_pcb + 4.6), App.Vector(0, 0, 1))
 cap_mlcc = Part.makeBox(1.0, 2.5, 1.2, App.Vector(-9.30, -18.75, t_pcb))  # Relocated adjacent to TCA VIN/GND at (-8.80, -17.50)
-caps_solid = cap_elec.fuse(cap_mlcc).removeSplitter()
 
 # Create Root App::Part Container
 part = doc.addObject("App::Part", "Sensor_Hub_Board")
 part.Label = "Sensor Hub & 3.3V/GND Distribution Carrier Board (v2)"
+if hasattr(part, "Origin") and part.Origin:
+    part.Origin.Visibility = False
+    for o in part.Origin.OutList:
+        if hasattr(o, "Visibility"):
+            o.Visibility = False
 
 obj_pcb = doc.addObject("Part::Feature", "Carrier_PCB")
-obj_pcb.Label = "Carrier FR4 PCB (Green)"
+obj_pcb.Label = "Carrier FR4 PCB (Forest Green)"
 obj_pcb.Shape = pcb_solid
 if hasattr(obj_pcb, "ViewObject") and obj_pcb.ViewObject:
-    obj_pcb.ViewObject.ShapeColor = (0.12, 0.38, 0.22)  # Dark Forest Green FR4
+    obj_pcb.ViewObject.ShapeColor = (0.04, 0.34, 0.22)  # Dark Forest/Teal Green FR4
 part.addObject(obj_pcb)
 
-obj_caps = doc.addObject("Part::Feature", "Filter_Capacitors")
-obj_caps.Label = "Decoupling Capacitors (10uF + 100nF)"
-obj_caps.Shape = caps_solid
-if hasattr(obj_caps, "ViewObject") and obj_caps.ViewObject:
-    obj_caps.ViewObject.ShapeColor = (0.35, 0.35, 0.38)
-part.addObject(obj_caps)
+obj_cap_b = doc.addObject("Part::Feature", "Cap_Electrolytic_Body")
+obj_cap_b.Label = "10 uF Electrolytic Capacitor Body (Navy)"
+obj_cap_b.Shape = cap_elec_body
+if hasattr(obj_cap_b, "ViewObject") and obj_cap_b.ViewObject:
+    obj_cap_b.ViewObject.ShapeColor = (0.08, 0.14, 0.28)
+part.addObject(obj_cap_b)
+
+obj_cap_t = doc.addObject("Part::Feature", "Cap_Electrolytic_Top")
+obj_cap_t.Label = "10 uF Electrolytic Aluminum Top (Silver)"
+obj_cap_t.Shape = cap_elec_top
+if hasattr(obj_cap_t, "ViewObject") and obj_cap_t.ViewObject:
+    obj_cap_t.ViewObject.ShapeColor = (0.82, 0.84, 0.86)
+part.addObject(obj_cap_t)
+
+obj_mlcc = doc.addObject("Part::Feature", "Cap_MLCC")
+obj_mlcc.Label = "100 nF SMD Ceramic Capacitor (Tan)"
+obj_mlcc.Shape = cap_mlcc
+if hasattr(obj_mlcc, "ViewObject") and obj_mlcc.ViewObject:
+    obj_mlcc.ViewObject.ShapeColor = (0.76, 0.56, 0.32)
+part.addObject(obj_mlcc)
 
 # Open COTS Header documents for linking
 doc_sock12 = App.openDocument(f"{cots_dir}/socket_header_1x12.FCStd")

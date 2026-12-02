@@ -462,8 +462,8 @@ add_lnk("Gaster_Power_Shell", "5. Bionic Power-Gaster Monocoque Shell (G2)", d_s
 add_lnk("Gaster_Power_Cover", "6. Louvered Service Cover (G2)", d_cv.Gaster_Power_Cover, App.Placement(), (0.28, 0.30, 0.34))
 
 # 2x Hobbywing BEC 10A V2-Car UBECs (local +X output ferrite facing forward toward Petiolus!)
-add_lnk("UBEC_Hobbywing_Left", "7a. Hobbywing BEC 10A V2-Car Left 6.0V (COTS)", d_ubec.UBEC_Hobbywing_10A, App.Placement(App.Vector(-240.0, +17.0, 16.50), App.Rotation()), (0.10, 0.11, 0.14))
-add_lnk("UBEC_Hobbywing_Right", "7b. Hobbywing BEC 10A V2-Car Right 6.0V (COTS)", d_ubec.UBEC_Hobbywing_10A, App.Placement(App.Vector(-240.0, -17.0, 16.50), App.Rotation()), (0.10, 0.11, 0.14))
+add_lnk("UBEC_Hobbywing_Left", "7a. Hobbywing BEC 10A V2-Car Left 6.0V (COTS)", d_ubec.UBEC_Hobbywing_10A, App.Placement(App.Vector(-240.0, +17.0, 16.50), App.Rotation()), None)
+add_lnk("UBEC_Hobbywing_Right", "7b. Hobbywing BEC 10A V2-Car Right 6.0V (COTS)", d_ubec.UBEC_Hobbywing_10A, App.Placement(App.Vector(-240.0, -17.0, 16.50), App.Rotation()), None)
 
 # 2x Mini Slide Switches on Right Gaster Flank + 25A Mini-ATM Fuse on Left Gaster Flank (Z = 38.50 mm)
 def inset_pl(p, rot, d=0.62):

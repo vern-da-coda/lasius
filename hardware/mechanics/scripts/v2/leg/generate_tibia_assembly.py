@@ -110,6 +110,7 @@ doc_servo = App.openDocument(f"{cots_dir}/servo_nr645.FCStd")
 doc_tarsus_asm = App.openDocument(f"{v2_subasm_dir}/tarsus_assembly.FCStd")
 doc_ins_m2 = App.openDocument(f"{cots_dir}/insert_m2_ruthex.FCStd")
 doc_scr_m2 = App.openDocument(f"{cots_dir}/screw_m2_countersunk.FCStd")
+doc_scr_m3x10 = App.openDocument(f"{cots_dir}/screw_m3x10_countersunk.FCStd")
 doc_dowel = App.openDocument(f"{cots_dir}/dowel_pin_3x12.FCStd")
 
 asm_part = doc_asm.addObject("App::Part", "Tibia_Assembly")
@@ -149,6 +150,19 @@ p_servo = App.Placement(App.Vector(gt.KNEE_X, gt.KNEE_Y, -9.30), App.Rotation(Ap
 p_servo_horn = p_servo.multiply(App.Placement(App.Vector(0, 0, 0), App.Rotation(App.Vector(0, 0, 1), -80.0)))
 make_link("Knee_Servo_Body", "2a. Knee Servo Body (Torcster NR-645 COTS)", doc_servo.Servo_Body, p_servo, COLOR_SERVO)
 make_link("Knee_Servo_Horn", "2b. Knee Servo Horn (D25 BCD16, aligned to Femur)", doc_servo.Servo_Horn, p_servo_horn, (0.75, 0.76, 0.78))
+
+# 2c. 4x DIN 7991 M3 x 10 mm Countersunk Knee Servo Mounting Screws (6.2 mm PETG grip in Tibia_Body!)
+grp_k_scr = doc_asm.addObject("App::Part", "Knee_Servo_Screws")
+grp_k_scr.Label = "2c. 4x DIN 7991 M3 x 10 mm Knee Servo Screws (COTS)"
+for o in grp_k_scr.Origin.OutList:
+    if hasattr(o, "Visibility"):
+        o.Visibility = False
+grp_k_scr.Origin.Visibility = False
+grp_k_scr.Visibility = True
+asm_part.addObject(grp_k_scr)
+for idx, (hx, hy) in enumerate([(-13.0, -5.0), (-13.0, 5.0), (35.5, -5.0), (35.5, 5.0)], start=1):
+    p_kscr = p_servo.multiply(App.Placement(App.Vector(hx, hy, -9.30 + 1.10), App.Rotation()))
+    make_link(f"Knee_Servo_Screw_M3_{idx}", f"Knee Servo Screw M3x10 #{idx} (DIN 7991)", doc_scr_m3x10.M3x10_Senkkopfschraube, p_kscr, (0.78, 0.80, 0.84), parent=grp_k_scr)
 
 # 3. Tarsus Subsystem Assembly (Origin at Pivot Axis -> direct clean translation!)
 p_tarsus = App.Placement(App.Vector(gt.TARSUS_PIV_X, gt.TARSUS_PIV_Y, gt.Z_MID), App.Rotation())
@@ -242,6 +256,9 @@ for i in range(len(items)):
         n2, s2 = items[j]
         # Skip internal 25T spline press-fit overlap between COTS Servo_Body and Servo_Horn
         if {n1, n2} == {"Knee_Servo_Body", "Knee_Servo_Horn"}:
+            continue
+        # Skip intentional 0.08 mm radial M3 self-tapping thread bite into Ø2.80 mm PETG pilot bores
+        if ("Knee_Servo_Screw_M3_" in n1 and n2 == "Tibia_Body") or ("Knee_Servo_Screw_M3_" in n2 and n1 == "Tibia_Body"):
             continue
         if s1.BoundBox.intersect(s2.BoundBox):
             v = s1.common(s2).Volume

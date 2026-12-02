@@ -702,9 +702,9 @@ def build_tibia_and_cover():
         .cut(knee_screw_bore)
         .cut(knee_nut_pocket)
     )
-    # 4x NR-645 Servo Mounting Screw Holes (D = 2.20 mm)
-    for sx, sy in [(4.65, 10.25), (4.65, 20.25), (53.15, 10.25), (53.15, 20.25)]:
-        tibia_raw = tibia_raw.cut(Part.makeCylinder(1.10, 20.0, App.Vector(sx, sy, 0.0)))
+    # 4x NR-645 Servo Mounting Screw Holes (M3 Pilot Ø2.80 mm, aligned 1:1 with NR-645 X = 5.20 & 53.70, Y = 10.25 & 20.25!)
+    for sx, sy in [(5.20, 10.25), (5.20, 20.25), (53.70, 10.25), (53.70, 20.25)]:
+        tibia_raw = tibia_raw.cut(Part.makeCylinder(1.40, 20.0, App.Vector(sx, sy, 0.0)))
 
     # =========================================================================
     # F. Cut Option 2c-V2 Internal Mechanism Bay (Z in [5.80, 12.25] -> 6.45 mm clear!)

@@ -166,10 +166,11 @@ def build_rpi_mount():
 
     # 4. 4x Short Lower Raspberry Pi 4 Standoff Bosses (Z = 57.30 .. 59.78 mm, Ø6.00 mm)
     #    at official RPi 4 hole pattern: X in [-39.0, +19.0 mm], Y in [-24.5, +24.5 mm]
+    #    Blind Ø2.10 mm M2.5 pilot bore down to Z = 55.88 mm (3.90 mm deep -> clears M2.5x5 tip at Z=56.22 with 0.56 mm PETG floor!)
     for bx in [-39.0, 19.0]:
         for by in [-24.5, 24.5]:
             lower_boss = Part.makeCylinder(3.00, h_boss, App.Vector(bx, by, z_base + t_plate), App.Vector(0, 0, 1))
-            tap = Part.makeCylinder(1.05, 4.0, App.Vector(bx, by, z_base + t_plate + h_boss - 3.5), App.Vector(0, 0, 1))
+            tap = Part.makeCylinder(1.05, 4.40, App.Vector(bx, by, z_base + t_plate + h_boss - 3.90), App.Vector(0, 0, 1))
             lower_boss = lower_boss.cut(tap)
             plate = plate.fuse(lower_boss)
 
@@ -415,23 +416,21 @@ def build_rpi_mount():
             bx_i = x_imu + dx_b
             by_i = dy_b
             imu_boss = Part.makeCylinder(2.40, z_imu_boss_top - z_base, App.Vector(bx_i, by_i, z_base), App.Vector(0, 0, 1))
-            # Ø2.10 mm M2.5 self-tapping pilot bore (for non-magnetic Nylon/Brass M2.5 screws; closed bottom above CFRP)
-            imu_tap = Part.makeCylinder(1.05, z_imu_boss_top - (z_base + 0.80) + 0.50, App.Vector(bx_i, by_i, z_base + 0.80), App.Vector(0, 0, 1))
+            # Ø2.10 mm M2.5 self-tapping pilot bore (for non-magnetic Nylon M2.5x4 screws; Z = 55.82..58.30 -> 0.50 mm insulating floor above CFRP!)
+            imu_tap = Part.makeCylinder(1.05, z_imu_boss_top - (z_base + 0.50) + 0.50, App.Vector(bx_i, by_i, z_base + 0.50), App.Vector(0, 0, 1))
             imu_boss = imu_boss.cut(imu_tap)
             plate = plate.fuse(imu_boss)
 
-    # 8. Drill 10x Flat M3 Countersunk Mounting Holes LAST so bridges never occlude screw seats:
-    #    - 4x Outer holes at (±45.0, ±30.0 mm) into Chassis_Core M3 Ruthex inserts
-    #    - 4x Inner scanned throat holes at (±36.5, ±19.0 mm) through Body_Top into Chassis_Core
+    # 8. Drill 6x Flat M3 Countersunk Mounting Holes LAST so bridges never occlude screw seats:
+    #    - 4x Outer holes at (±45.0, ±30.0 mm) into Chassis_Core M3x50 metal standoff sleeves
     #    - 2x Rear CFRP spacer clamping holes at (-90.0, 0.0) & (-120.0, 0.0) securing the Rear Switch Tail!
     mount_holes = [
         (45.0, 30.0), (45.0, -30.0), (-45.0, 30.0), (-45.0, -30.0),
-        (36.5, 19.0), (36.5, -19.0), (-36.5, 19.0), (-36.5, -19.0),
         (-90.0, 0.0), (-120.0, 0.0),
     ]
     for mx, my in mount_holes:
         hole = Part.makeCylinder(1.65, 10.0, App.Vector(mx, my, z_base - 1.0), App.Vector(0, 0, 1))
-        csink = Part.makeCone(1.65, 3.10, 1.45, App.Vector(mx, my, z_base + t_plate - 1.45), App.Vector(0, 0, 1))
+        csink = Part.makeCone(1.65, 3.30, 1.65, App.Vector(mx, my, z_base + t_plate - 1.65), App.Vector(0, 0, 1))
         plate = plate.cut(hole).cut(csink)
 
     return plate.removeSplitter()

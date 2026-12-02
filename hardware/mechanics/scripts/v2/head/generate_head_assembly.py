@@ -3,15 +3,18 @@
 Generate Lasius v2 Heavy-Duty 3-Sensor Head & Modular TPU 95A Fin-Ray Mandible Assembly (FreeCAD 1.1+)
 ======================================================================================================
 Heavy-Duty 2-UPS/U Parallel Neck + 3-Sensor Bionic Carapace + Detachable 2-Piece Gearbox & Fin-Ray Mandibles:
-  - 2x stationary Miuzei MZ996 (15 kg*cm, 25T) servos Z-stacked inside the unchanged
-    v1 CFRP front chassis overhang (Z in [2.02, 53.28 mm] — 100% between Body_Bottom
-    and Body_Top, 0.0000 mm^3 collision with Canopy & FL/FR legs at +35 deg yaw!).
+  - 2x stationary Miuzei MZ996 (15 kg*cm, 25T) servos Z-stacked 100% INSIDE the unchanged
+    v1 CFRP front chassis plates (Body X in [87.65, 128.35], Flange X in [81.00, 135.00],
+    Z in [2.02, 53.28 mm] — zero protrusion past Body_Top/Body_Bottom X_max = 135.0 mm,
+    forward-facing splines, rear-exiting cable boots straight into Monocoque Core,
+    0.0000 mm^3 collision across full FL/FR Coxa yaw [-35 deg .. +35 deg]!).
+  - G1-continuous curved Monocoque Head_Mount seamlessly continuing Chassis_Core's R=45.00 mm
+    concave hip-waist arc through a tangent R=25.84 mm bionic nose curve flush inside CFRP!
   - 1x Heavy-Duty Ball-Bearing Cardan Joint (4x 684ZZ + 3x DIN 439 M4 + M4 steel bolts)
-    at P_PIV = (166.00, 0.00, 27.65 mm).
-  - 2x Identical Heavy-Duty M3 Metal Uniball Pushrods (L = 65.00 mm, Ø5.5 mm sleeve,
+    at P_PIV = (158.00, 0.00, 27.65 mm) (-8.0 mm shorter neck overhang!).
+  - 2x Identical Heavy-Duty M3 Metal Uniball Pushrods (L = 50.00 mm, Ø5.5 mm sleeve,
     R_HORN = 20.0 mm) in double-shear M3 clevises:
       * Full ±35 deg Pan, ±35 deg Tilt, and ±30 deg x ±30 deg combined corners!
-      * Max Uniball cone angle = 16.1 deg (< 22 deg rod-end limit).
   - 3-Tier Bionic Sensor Head (~76 g standalone, 100% unobstructed FoV above mandibles):
       * Top Brow:    VL53L5CX 9-Zone Front ToF (ΔZ = 60 mm above mandibles, 63 deg FoV clear)
       * Eye Line:    US-100 / HC-SR04P 3.3V Ultrasonic (twin Ø16 mm compound-eye transducers)
@@ -70,18 +73,29 @@ H_MOUNT = Z_TOP - Z_BASE  # 51.26 mm
 STANDOFF_X = 128.00
 STANDOFF_Y = 12.00
 
+# Monocoque Core <-> Head_Mount Interface (X_CORE_FRONT = 79.00, Male Key on Core -> Female Socket on Mount)
+X_CORE_FRONT = 79.00
+X_MOUNT_START = 79.02     # 0.02 mm nominal CAD seam gap vs Chassis_Core (0.0000 mm^3 B-Rep!)
+X_MOUNT_END = 135.00      # 100% flush inside immutable CFRP Body_Bottom / Body_Top (X_max = 135.00 mm)
+Z_MONO_SPLIT = 24.00      # Matching bionic 0.35 mm x 45° V-shadow groove height across waist
+FRONT_DT_X_BASE = 85.00   # Matches Chassis_Core male key (W_throat=9.00, W_base=12.60)
+FRONT_DT_W_THROAT = 9.00
+FRONT_DT_W_BASE = 12.60
+FRONT_DT_CLR = 0.18       # Per-side slip-fit clearance on vertical dovetail socket
+
 # Z-Stacked Stationary Miuzei MZ996 Neck Servos (40.7 x 20.2 x 43.0 mm, Flange 54.0 mm)
-SRV_X_CTR = 120.30        # Body X in [99.95, 140.65], Flange X in [93.30, 147.30]
-SRV_X_SPLINE = SRV_X_CTR - 10.00   # 110.30 mm (rear-facing spline!)
+# Tucked 100% between CFRP plates with FORWARD-facing splines & REAR-exiting cable boots!
+SRV_X_CTR = 108.00        # Body X in [87.65, 128.35], Flange X in [81.00, 135.00] (0.0 mm past CFRP!)
+SRV_X_SPLINE = SRV_X_CTR + 10.00   # 118.00 mm (forward-facing spline -> 0.0000 mm^3 vs FL/FR [-35..+35°]!)
 SRV_Z_R = 16.20           # Lower Right Servo center Z (body Z in [6.10, 26.30])
 SRV_Z_L = 39.10           # Upper Left  Servo center Z (body Z in [29.00, 49.20])
-SRV_Y_BOT = 17.50         # Bottom face sits at Y = ∓17.50 mm (flange at ±10.50..±13.00, spline tip ±25.50)
-HORN_Y_START = 21.80      # 0.30 mm clear of turret (±21.50); spline tip (±25.50) sits inside 4.20 mm bore
+SRV_Y_BOT = 18.40         # Bottom face at Y = ∓18.40 (flange ±9.60..±12.10, turret ±20.60, spline tip ±24.60)
+HORN_Y_START = 20.90      # 0.30 mm clear of turret (±20.60); spline tip (±24.60) seats inside 4.20 mm bore
 R_HORN = 20.00            # Standard 25T lever arm hole
-BALL_HORN_Y = 32.00       # Heavy-Duty M3 Uniball center (ball width 6.0 -> |Y| in [29.0, 35.0], 0.0000 mm^3 across ALL 13 poses!)
+BALL_HORN_Y = 33.00       # Heavy-Duty M3 Uniball center (ball width 6.0 -> |Y| in [30.0, 36.0], 0.0000 mm^3!)
 
 # Heavy-Duty Bearing Cardan Joint Pivot (4x 684ZZ + 3x DIN 439 M4 + M4 steel bolts)
-PIV_X = 166.00
+PIV_X = 158.00            # -8.0 mm shorter neck overhang vs 166.00 mm (clears FL/FR -35° fwd swing!)
 PIV_Z = Z_MID             # 27.65 mm
 P_PIV = App.Vector(PIV_X, 0.0, PIV_Z)
 
@@ -103,7 +117,7 @@ PITCH_YOKE_R = 6.20       # Rounded Pitch Yoke cheek radius
 # Heavy-Duty M3 Uniball Pushrods (100% Identical Left & Right!)
 H_L_LOC = App.Vector(+8.00, +24.00, +12.50) # Double-shear clevis ball center (clears MZ996 body across full ±35° & ±30°x±30°!)
 H_R_LOC = App.Vector(+8.00, -24.00, +12.50) # Double-shear clevis ball center
-L_ROD = 65.00                               # Identical L_L = L_R = 65.00 mm (verified across all 13 poses!)
+L_ROD = 50.00                               # Identical L_L = L_R = 50.00 mm (verified across all 13 poses!)
 
 # 3-Tier Encapsulated Sensor Coordinates (Local to P_PIV = (0, 0, 0), Zero Z-Overlap!)
 CAM_X = 39.50             # RPi Camera v3 PCB back (Z in [-21.8, +2.2], lens tip at X = 50.7)
@@ -467,154 +481,306 @@ def solve_parallel_ik(pan_deg, tilt_deg):
     return a_l, a_r, hl, hr, sl, sr
 
 
+def _arc_mid_xy(cx, cy, r, p1, p2, ccw=True):
+    a1 = math.atan2(p1.y - cy, p1.x - cx)
+    a2 = math.atan2(p2.y - cy, p2.x - cx)
+    da = (a2 - a1) % (2.0 * math.pi)
+    if not ccw:
+        da = da - 2.0 * math.pi
+    am = a1 + 0.5 * da
+    return App.Vector(cx + r * math.cos(am), cy + r * math.sin(am), 0.0)
+
+
+def _mirror_upper_edges_xy(upper_edges):
+    lower_edges = []
+    for e in reversed(upper_edges):
+        c = e.Curve
+        v0 = e.Vertexes[0].Point
+        v1 = e.Vertexes[-1].Point
+        m0 = App.Vector(v1.x, -v1.y, 0.0)
+        m1 = App.Vector(v0.x, -v0.y, 0.0)
+        if isinstance(c, Part.Line):
+            lower_edges.append(Part.makeLine(m0, m1))
+        else:
+            pm = c.value(0.5 * (e.FirstParameter + e.LastParameter))
+            lower_edges.append(Part.Edge(Part.ArcOfCircle(m0, App.Vector(pm.x, -pm.y, 0.0), m1)))
+    return Part.Face(Part.Wire(Part.__sortEdges__(upper_edges + lower_edges)))
+
+
+def _make_loft_ring_band(outer_2d_lo, inner_2d_lo, z_lo, outer_2d_hi, inner_2d_hi, z_hi):
+    w_o_lo = outer_2d_lo.OuterWire.copy()
+    w_o_lo.translate(App.Vector(0, 0, z_lo))
+    w_o_hi = outer_2d_hi.OuterWire.copy()
+    w_o_hi.translate(App.Vector(0, 0, z_hi))
+    solid_outer = Part.makeLoft([w_o_lo, w_o_hi], True, True)
+    w_i_lo = inner_2d_lo.OuterWire.copy()
+    w_i_lo.translate(App.Vector(0, 0, z_lo))
+    w_i_hi = inner_2d_hi.OuterWire.copy()
+    w_i_hi.translate(App.Vector(0, 0, z_hi))
+    solid_inner = Part.makeLoft([w_i_lo, w_i_hi], True, True)
+    return solid_outer.cut(solid_inner)
+
+
+def _apply_convex_chamfer(solid, label, size, pred):
+    """Safely applies a 45° chamfer to convex sharp edges matching pred(e, mid, bb)."""
+    edges = []
+    for e in solid.Edges:
+        faces = solid.ancestorsOfType(e, Part.Face)
+        if len(faces) != 2:
+            continue
+        mid = e.valueAt(0.5 * (e.FirstParameter + e.LastParameter))
+        bb = e.BoundBox
+        if not pred(e, mid, bb):
+            continue
+        try:
+            u1, v1 = faces[0].Surface.parameter(mid)
+            n1 = faces[0].normalAt(u1, v1)
+            u2, v2 = faces[1].Surface.parameter(mid)
+            n2 = faces[1].normalAt(u2, v2)
+            ang = math.degrees(math.acos(max(-1.0, min(1.0, n1.dot(n2)))))
+            if ang < 25.0:
+                continue
+            n_avg = n1 + n2
+            if n_avg.Length < 1e-6:
+                continue
+            n_avg.normalize()
+            if solid.isInside(mid - n_avg * 0.12, 0.01, False) and not solid.isInside(mid + n_avg * 0.12, 0.01, False):
+                edges.append(e)
+        except Exception:
+            continue
+    if not edges:
+        print(f"  [WARN] {label}: 0 edges matched")
+        return solid
+    cand = solid.makeChamfer(size, edges)
+    if not cand.isValid() or len(cand.Solids) != 1:
+        raise RuntimeError(f"Chamfer '{label}' ({len(edges)} edges @ {size} mm) invalid: valid={cand.isValid()}, solids={len(cand.Solids)}")
+    print(f"  ✔ Chamfer {label}: {len(edges)} edges @ {size:.2f} mm x 45°")
+    return cand
+
+
 # =============================================================================
-# 1. Build Part: head_mount.FCStd (Front Dovetail + Z-Stacked 2x MZ996 + 684ZZ Yaw Yoke)
+# 1. Build Part: head_mount.FCStd (G1 Monocoque Hull + Z-Stacked 2x MZ996 + 684ZZ Yaw Yoke)
 # =============================================================================
 def build_head_mount():
-    # 1.1 Male Dovetail Runner into Chassis_Core (0.18 mm nominal clearance)
-    male_runner = make_dovetail_prism(92.75, 85.68, 13.64, 21.64, 6.18, 53.10)
+    # 1.1 Analytical G1-Continuous Monocoque 2D Outer Silhouette (Seamless from Chassis_Core X=79.00!)
+    #     - Concave waist arc C1=(86.0, ±65.0), R1=45.00 mm (exact continuation of Chassis_Core!)
+    #     - Tangent convex bionic shoulder/nose arc C2=(112.76, ∓0.59), R2=25.84 mm -> passes through
+    #       (128.35, ±20.02) and tapers smoothly to (135.00, ±12.57), 100% INSIDE immutable CFRP plates!
+    c1x, c1y, r1 = 86.00, 65.00, 45.00
+    xt = 103.00
+    yt = c1y - math.sqrt(r1**2 - (xt - c1x)**2)          # 23.3347 mm
+    ux, uy = (xt - c1x) / r1, (yt - c1y) / r1
+    ref_x, ref_y = 128.35, 20.02
+    dx_r, dy_r = xt - ref_x, yt - ref_y
+    r2 = -(dx_r**2 + dy_r**2) / (2.0 * (dx_r * ux + dy_r * uy))  # 25.84 mm
+    c2x, c2y = xt + r2 * ux, yt + r2 * uy
 
-    # 1.2 Bottom & Top Structural Anchor Plates (Z in [2.02, 5.95] & [49.35, 53.28] -> 3.93 mm thick)
-    #     Shaped cleanly within Body_Bottom / Body_Top tapered front nose contour!
-    plate_pts = [
-        App.Vector(92.70,  20.00, 0.0),
-        App.Vector(115.00, 20.00, 0.0),
-        App.Vector(128.00, 17.50, 0.0),
-        App.Vector(135.00, 12.50, 0.0),
-        App.Vector(147.80, 10.40, 0.0),
-        App.Vector(147.80, -10.40, 0.0),
-        App.Vector(135.00, -12.50, 0.0),
-        App.Vector(128.00, -17.50, 0.0),
-        App.Vector(115.00, -20.00, 0.0),
-        App.Vector(92.70,  -20.00, 0.0),
+    y_start = c1y - math.sqrt(r1**2 - (c1x - X_MOUNT_START)**2)  # 20.545 mm (flush with Chassis_Core!)
+    y_end = c2y + math.sqrt(r2**2 - (X_MOUNT_END - c2x)**2)      # 12.57 mm (+0.61 mm inside Body_Top!)
+
+    p_s0 = App.Vector(X_MOUNT_START, 0.0, 0.0)
+    p_s1 = App.Vector(X_MOUNT_START, y_start, 0.0)
+    p_t1 = App.Vector(xt, yt, 0.0)
+    p_e1 = App.Vector(X_MOUNT_END, y_end, 0.0)
+    p_e0 = App.Vector(X_MOUNT_END, 0.0, 0.0)
+
+    plate_upper_edges = [
+        Part.makeLine(p_s0, p_s1),
+        Part.Edge(Part.ArcOfCircle(p_s1, _arc_mid_xy(c1x, c1y, r1, p_s1, p_t1, ccw=True), p_t1)),
+        Part.Edge(Part.ArcOfCircle(p_t1, _arc_mid_xy(c2x, c2y, r2, p_t1, p_e1, ccw=False), p_e1)),
+        Part.makeLine(p_e1, p_e0),
     ]
-    plate_face = Part.Face(Part.makePolygon(plate_pts + [plate_pts[0]]))
+    plate_face = _mirror_upper_edges_xy(plate_upper_edges)
+
+    # 1.2 Horn-Clear Recessed G1 Monocoque Mid-Hull (Z in [5.95, 49.35], |Y| <= 20.24 in horn sweep zone!)
+    #     Follows exact R1=45.00 concave waist from X=79.02 through (86.0, 20.00) -> smooth S-blend to
+    #     |Y|=20.24 (clears opposite-tier R=20 mm horns at |Y|=20.90 by +0.66 mm!) -> exact R2=25.84 nose!
+    y_mid_side = 20.24
+    # Exact S-blend of two R=45.00 arcs from (86.0, 20.00) to (x_sb_end, 20.24)
+    dy_half = 0.5 * (y_mid_side - 20.00)                 # 0.12 mm
+    dx_half = math.sqrt(r1**2 - (r1 - dy_half)**2)       # 3.285 mm
+    x_tm = c1x + dx_half                                 # 89.285 mm
+    y_tm = 20.00 + dy_half                               # 20.120 mm
+    x_sb_end = c1x + 2.0 * dx_half                       # 92.570 mm
+    c_sb_x, c_sb_y = x_sb_end, y_mid_side - r1           # (92.570, -24.760)
+    x_nose_jct = c2x + math.sqrt(r2**2 - (y_mid_side - c2y)**2)  # ~128.05 mm
+
+    p_tm = App.Vector(x_tm, y_tm, 0.0)
+    p_sb = App.Vector(x_sb_end, y_mid_side, 0.0)
+    p_nj = App.Vector(x_nose_jct, y_mid_side, 0.0)
+    mid_upper_edges = [
+        Part.makeLine(p_s0, p_s1),
+        Part.Edge(Part.ArcOfCircle(p_s1, _arc_mid_xy(c1x, c1y, r1, p_s1, p_tm, ccw=True), p_tm)),
+        Part.Edge(Part.ArcOfCircle(p_tm, _arc_mid_xy(c_sb_x, c_sb_y, r1, p_tm, p_sb, ccw=False), p_sb)),
+        Part.makeLine(p_sb, p_nj),
+        Part.Edge(Part.ArcOfCircle(p_nj, _arc_mid_xy(c2x, c2y, r2, p_nj, p_e1, ccw=False), p_e1)),
+        Part.makeLine(p_e1, p_e0),
+    ]
+    mid_hull_face = _mirror_upper_edges_xy(mid_upper_edges)
+
+    # Extrude Bottom Plate, Monolithic Curved Mid-Hull, and Top Plate (Zero internal box seams!)
     bot_plate = plate_face.extrude(App.Vector(0, 0, 5.95 - Z_BASE))
     bot_plate.translate(App.Vector(0, 0, Z_BASE))
+
+    mid_body = mid_hull_face.extrude(App.Vector(0, 0, 49.35 - 5.95))
+    mid_body.translate(App.Vector(0, 0, 5.95))
 
     top_plate = plate_face.extrude(App.Vector(0, 0, Z_TOP - 49.35))
     top_plate.translate(App.Vector(0, 0, 49.35))
 
-    # 1.3 Central Mid-Deck Separator Web (Z in [26.45, 28.85], 2.40 mm solid wall separating S_R & S_L!)
-    mid_web = plate_face.extrude(App.Vector(0, 0, 28.85 - 26.45))
-    mid_web.translate(App.Vector(0, 0, 26.45))
+    # Analytical 0.55 mm x 45° chamfers on exposed overhanging mid-hull shelf edges (Z = 5.95 & Z = 49.35)
+    # Strictly subtracting mid_hull_face preserves 100% flush waist & rear seam!
+    pf_exp = plate_face.Faces[0].makeOffset2D(+1.00).Faces[0]
+    pf_in = plate_face.Faces[0].makeOffset2D(-0.55).Faces[0]
+    mh_full_z = mid_hull_face.extrude(App.Vector(0, 0, H_MOUNT + 2.0))
+    mh_full_z.translate(App.Vector(0, 0, Z_BASE - 1.0))
+    bot_shelf_bevel = _make_loft_ring_band(pf_exp, plate_face, 5.95 - 0.55, pf_exp, pf_in, 5.95 + 0.05).cut(mh_full_z)
+    top_shelf_bevel = _make_loft_ring_band(pf_exp, pf_in, 49.35 - 0.05, pf_exp, plate_face, 49.35 + 0.55).cut(mh_full_z)
+    bot_plate = bot_plate.cut(bot_shelf_bevel)
+    top_plate = top_plate.cut(top_shelf_bevel)
 
-    # 1.4 Rear & Front MZ996 Flange Bulkheads (backing both Z-stacked MZ996 flanges at |Y| = 10.50 mm!)
-    #     Upper servo S_L (Z in [28.85, 49.35]): flange at Y in [+10.50, +13.00] -> solid backing Y in [-17.6, +10.40]
-    #     Lower servo S_R (Z in [5.95, 26.45]):  flange at Y in [-13.00, -10.50] -> solid backing Y in [-10.40, +17.6]
-    #     Rear bulkhead:  X in [92.70, 99.75] (flange screws at X = 95.80)
-    #     Front bulkhead: X in [140.85, 148.00] (flange screws at X = 144.80)
-    rear_top = Part.makeBox(99.75 - 92.70, 10.40 - (-17.60), 49.35 - 28.85, App.Vector(92.70, -17.60, 28.85))
-    rear_bot = Part.makeBox(99.75 - 92.70, 17.60 - (-10.40), 26.45 - 5.95,  App.Vector(92.70, -10.40, 5.95))
-
-    front_top = Part.makeBox(148.00 - 140.85, 10.40 - (-10.40), 49.35 - 28.85, App.Vector(140.85, -10.40, 28.85))
-    front_bot = Part.makeBox(148.00 - 140.85, 10.40 - (-10.40), 26.45 - 5.95,  App.Vector(140.85, -10.40, 5.95))
-
-    # Rear spine wall linking dovetail cleanly to rear bulkheads
-    rear_spine = Part.makeBox(7.05, 24.00, H_MOUNT, App.Vector(92.70, -12.00, Z_BASE))
-
-    # Side retention spine walls behind the bottom of each MZ996 (stop at X = 140.85 so front corners stay 100% open!)
-    back_wall_l = Part.makeBox(140.85 - 92.70, 2.20, 49.35 - 28.85, App.Vector(92.70, -19.80, 28.85))
-    back_wall_r = Part.makeBox(140.85 - 92.70, 2.20, 26.45 - 5.95,  App.Vector(92.70, +17.60, 5.95))
-
-    # 1.5 Heavy-Duty 684ZZ Cardan Yaw Yoke (X = 147.0 .. 160.0 + R=6.50, |Y| <= 6.50)
-    #     Upper cheek: Z_world in [PIV_Z + 4.85, PIV_Z + 10.05] = [32.50, 37.70] (5.20 mm)
-    #     Lower cheek: Z_world in [PIV_Z - 10.80, PIV_Z - 4.85] = [16.85, 22.80] (5.95 mm)
+    # 1.3 Heavy-Duty 684ZZ Cardan Yaw Yoke (X = 133.50 .. PIV_X=158.00 + R=6.50, |Y| <= 6.50)
     z_up_1 = PIV_Z + YAW_YOKE_GAP_HALF   # 32.50
-    z_up_2 = PIV_Z + YAW_YOKE_TOP        # 37.70
+    z_up_2 = PIV_Z + YAW_YOKE_TOP        # 38.10
     z_lo_1 = PIV_Z + YAW_YOKE_BOT        # 16.85
     z_lo_2 = PIV_Z - YAW_YOKE_GAP_HALF   # 22.80
 
     yoke_parts = []
     for z1, z2 in [(z_up_1, z_up_2), (z_lo_1, z_lo_2)]:
-        arm = Part.makeBox(PIV_X - 146.50, 2.0 * YAW_YOKE_R, z2 - z1, App.Vector(146.50, -YAW_YOKE_R, z1))
+        arm = Part.makeBox(PIV_X - 133.50, 2.0 * YAW_YOKE_R, z2 - z1, App.Vector(133.50, -YAW_YOKE_R, z1))
         tip = Part.makeCylinder(YAW_YOKE_R, z2 - z1, App.Vector(PIV_X, 0.0, z1), App.Vector(0, 0, 1))
         yoke_parts.append(arm.fuse(tip))
 
-    # 45° support-free gussets tying Yaw Yoke cheeks into front bulkhead (stay behind X = 152.5 -> clear of Cardan!)
+    # 45° support-free gussets tying Yaw Yoke cheeks into curved front bulkhead (stop at X=143.0 -> 15 mm clear of PIV_X!)
     g_up_pts = [
-        App.Vector(147.2, -YAW_YOKE_R, z_up_2),
-        App.Vector(152.8, -YAW_YOKE_R, z_up_2),
-        App.Vector(147.2, -YAW_YOKE_R, z_up_2 + 5.60),
+        App.Vector(134.2, -YAW_YOKE_R, z_up_2),
+        App.Vector(142.8, -YAW_YOKE_R, z_up_2),
+        App.Vector(134.2, -YAW_YOKE_R, z_up_2 + 8.60),
     ]
     g_up = Part.Face(Part.makePolygon(g_up_pts + [g_up_pts[0]])).extrude(App.Vector(0, 2.0 * YAW_YOKE_R, 0))
     g_lo_pts = [
-        App.Vector(147.2, -YAW_YOKE_R, z_lo_1),
-        App.Vector(152.8, -YAW_YOKE_R, z_lo_1),
-        App.Vector(147.2, -YAW_YOKE_R, z_lo_1 - 5.60),
+        App.Vector(134.2, -YAW_YOKE_R, z_lo_1),
+        App.Vector(142.8, -YAW_YOKE_R, z_lo_1),
+        App.Vector(134.2, -YAW_YOKE_R, z_lo_1 - 8.60),
     ]
     g_lo = Part.Face(Part.makePolygon(g_lo_pts + [g_lo_pts[0]])).extrude(App.Vector(0, 2.0 * YAW_YOKE_R, 0))
     yoke_parts.extend([g_up, g_lo])
 
-    # Fuse all structural solids
-    solid = male_runner.fuse(bot_plate).fuse(top_plate).fuse(mid_web)
-    for part_s in [rear_top, rear_bot, front_top, front_bot, rear_spine, back_wall_l, back_wall_r] + yoke_parts:
+    # Fuse Monocoque carrier plates, mid-hull, and Yaw Yoke
+    solid = bot_plate.fuse(mid_body).fuse(top_plate)
+    for part_s in yoke_parts:
         solid = solid.fuse(part_s)
 
-    # 1.6 Precision Cutouts & Bearing/Fastener Seats
-    # (a) Exact Z-stacked MZ996 Servo Body & Flange Clearance Pockets (0.15 mm slip fit)
-    # Upper S_L: body X in [99.80, 140.80], Y in [-17.65, +35.0], Z in [28.85, 49.35]
-    #            flange X in [93.15, 147.45], Y in [+10.40, +35.0], Z in [28.85, 49.35]
-    #            cable boot X in [140.5, 144.6], Y in [-15.5, -9.5], Z in [35.8, 42.4]
-    s_l_body = Part.makeBox(41.00, 52.65, 20.50, App.Vector(99.80, -17.65, 28.85))
-    s_l_flange = Part.makeBox(54.30, 24.60, 20.50, App.Vector(93.15, +10.40, 28.85))
-    s_l_boot = Part.makeBox(5.50, 7.00, 7.00, App.Vector(140.50, -15.50, SRV_Z_L - 3.50))
+    # 1.4 Matching External 0.35 mm x 45° Bionic V-Shadow-Groove along Z = 24.00 mm (continues Chassis_Core!)
+    mh_exp = mid_hull_face.Faces[0].makeOffset2D(+1.00).Faces[0]
+    mh_in = mid_hull_face.Faces[0].makeOffset2D(-0.35).Faces[0]
+    v_cut_lo = _make_loft_ring_band(mh_exp, mid_hull_face, Z_MONO_SPLIT - 0.35, mh_exp, mh_in, Z_MONO_SPLIT)
+    v_cut_hi = _make_loft_ring_band(mh_exp, mh_in, Z_MONO_SPLIT, mh_exp, mid_hull_face, Z_MONO_SPLIT + 0.35)
+    # Trim groove strictly behind front nose X=133.0 so Yaw Yoke root stays sharp
+    v_mask = Part.makeBox(54.0, 56.0, 2.0, App.Vector(X_MOUNT_START - 1.0, -28.0, Z_MONO_SPLIT - 1.0))
+    solid = solid.cut(v_cut_lo.fuse(v_cut_hi).common(v_mask))
+
+    # 1.5 Precision Cutouts & Bearing/Fastener Seats
+    # (a) Female Vertical Dovetail Socket mating Chassis_Core's Male Front Key (0.18 mm per-side slip fit!)
+    dt_sock_pts = [
+        App.Vector(X_MOUNT_START - 2.00, +(FRONT_DT_W_THROAT * 0.5 + FRONT_DT_CLR), Z_BASE - 1.0),
+        App.Vector(X_CORE_FRONT,         +(FRONT_DT_W_THROAT * 0.5 + FRONT_DT_CLR), Z_BASE - 1.0),
+        App.Vector(FRONT_DT_X_BASE + 0.20, +(FRONT_DT_W_BASE * 0.5 + FRONT_DT_CLR), Z_BASE - 1.0),
+        App.Vector(FRONT_DT_X_BASE + 0.20, -(FRONT_DT_W_BASE * 0.5 + FRONT_DT_CLR), Z_BASE - 1.0),
+        App.Vector(X_CORE_FRONT,         -(FRONT_DT_W_THROAT * 0.5 + FRONT_DT_CLR), Z_BASE - 1.0),
+        App.Vector(X_MOUNT_START - 2.00, -(FRONT_DT_W_THROAT * 0.5 + FRONT_DT_CLR), Z_BASE - 1.0),
+    ]
+    dt_socket = Part.Face(Part.makePolygon(dt_sock_pts + [dt_sock_pts[0]])).extrude(App.Vector(0, 0, H_MOUNT + 2.0))
+    solid = solid.cut(dt_socket)
+
+    # (b) Exact Z-stacked MZ996 Servo Body, Flange & Rear Cable-Boot Clearance Pockets (0.15 mm slip fit)
+    #     SRV_X_CTR = 108.00 -> Body X in [87.65, 128.35], Flange X in [81.00, 135.00]
+    #     Cable boots exit REARWARD at X in [84.15, 87.65]!
+    x_body_lo = SRV_X_CTR - 20.50       # 87.50 mm (2.30 mm solid wall behind dovetail socket!)
+    x_flange_lo = SRV_X_CTR - 27.15     # 80.85 mm (1.83 mm solid rear cheek at X_MOUNT_START=79.02!)
+    y_flange_in = SRV_Y_BOT - 8.90      # 9.50 mm  (flange sits at |Y| in [9.60, 12.10], 0.10 mm clearance!)
+    y_body_back = SRV_Y_BOT + 0.15      # 18.55 mm (leaves 1.69 mm curved Monocoque back-wall!)
+
+    # Upper S_L (Z in [28.85, 49.35]): body Y in [-18.55, +35.0], flange Y in [+9.50, +35.0], boot Y in [-16.3, -10.3]
+    s_l_body = Part.makeBox(41.00, 35.00 + y_body_back, 20.50, App.Vector(x_body_lo, -y_body_back, 28.85))
+    s_l_flange = Part.makeBox(54.30, 35.00 - y_flange_in, 20.50, App.Vector(x_flange_lo, +y_flange_in, 28.85))
+    s_l_boot = Part.makeBox(4.00, 6.20, 7.00, App.Vector(SRV_X_CTR - 24.10, -16.30, SRV_Z_L - 3.50))
     solid = solid.cut(s_l_body).cut(s_l_flange).cut(s_l_boot)
 
-    # Lower S_R: body X in [99.80, 140.80], Y in [-35.0, +17.65], Z in [5.95, 26.45]
-    #            flange X in [93.15, 147.45], Y in [-35.0, -10.40], Z in [5.95, 26.45]
-    #            cable boot X in [140.5, 144.6], Y in [+9.5, +15.5], Z in [12.7, 19.7]
-    s_r_body = Part.makeBox(41.00, 52.65, 20.50, App.Vector(99.80, -35.00, 5.95))
-    s_r_flange = Part.makeBox(54.30, 24.60, 20.50, App.Vector(93.15, -35.00, 5.95))
-    s_r_boot = Part.makeBox(5.50, 7.00, 7.00, App.Vector(140.50, +8.50, SRV_Z_R - 3.50))
+    # Lower S_R (Z in [5.95, 26.45]): body Y in [-35.0, +18.55], flange Y in [-35.0, -9.50], boot Y in [+10.3, +16.3]
+    s_r_body = Part.makeBox(41.00, 35.00 + y_body_back, 20.50, App.Vector(x_body_lo, -35.00, 5.95))
+    s_r_flange = Part.makeBox(54.30, 35.00 - y_flange_in, 20.50, App.Vector(x_flange_lo, -35.00, 5.95))
+    s_r_boot = Part.makeBox(4.00, 6.20, 7.00, App.Vector(SRV_X_CTR - 24.10, +10.10, SRV_Z_R - 3.50))
     solid = solid.cut(s_r_body).cut(s_r_flange).cut(s_r_boot)
 
-    # (b) 8x M3 Servo Flange Screw Bores (X = 95.80 & 144.80, Z = Z_srv ± 5.00)
-    for z_srv, y_start in [(SRV_Z_L, +2.00), (SRV_Z_R, -12.00)]:
-        for hx in (SRV_X_CTR - 24.50, SRV_X_CTR + 24.50):
+    # (c) 8x M3 Servo Flange Screw Bores (Ø2.80 mm pilot, X = 83.50 & 132.50, Z = Z_srv ± 5.00)
+    #     Rear bores terminate at |Y| = 6.30 (3.20 mm blind grip -> never breaks into dovetail socket |Y|<=5.99!)
+    for z_srv, sy_fl in [(SRV_Z_L, +1.0), (SRV_Z_R, -1.0)]:
+        for hx, depth in [(SRV_X_CTR - 24.50, 3.20), (SRV_X_CTR + 24.50, 7.50)]:
+            y0 = (y_flange_in - depth) if sy_fl > 0 else (-y_flange_in - 1.00)
             for dz in (-5.00, +5.00):
-                solid = solid.cut(Part.makeCylinder(1.45, 10.0, App.Vector(hx, y_start, z_srv + dz), App.Vector(0, 1, 0)))
+                solid = solid.cut(Part.makeCylinder(1.40, depth + 1.00, App.Vector(hx, y0, z_srv + dz), App.Vector(0, 1, 0)))
 
-    # (c) 4x Front CFRP M3 Standoff Anchors at (128.0, ±12.0) in bottom & top plates (captive DIN 934 M3 nuts!)
+    # (d) 4x Front CFRP M3 Standoff Anchors at (128.0, ±12.0) in bottom & top plates (captive DIN 934 M3 nuts!)
     for sy in (+1.0, -1.0):
-        # Bottom plate M3 clearance bore + inner M3 hex nut pocket (SW 5.65, Z in [3.40, 6.00])
+        # Bottom plate M3 clearance bore + inner M3 hex nut pocket (SW 5.65, Z in [3.45, 6.05])
         solid = solid.cut(Part.makeCylinder(1.70, 4.5, App.Vector(STANDOFF_X, sy * STANDOFF_Y, Z_BASE - 0.5), App.Vector(0, 0, 1)))
         solid = solid.cut(make_hex_prism(STANDOFF_X, sy * STANDOFF_Y, 3.45, 6.05, 5.65, rot_deg=30.0))
         # Top plate M3 clearance bore + inner M3 hex nut pocket (SW 5.65, Z in [49.25, 51.85])
         solid = solid.cut(Part.makeCylinder(1.70, 4.5, App.Vector(STANDOFF_X, sy * STANDOFF_Y, 49.0), App.Vector(0, 0, 1)))
         solid = solid.cut(make_hex_prism(STANDOFF_X, sy * STANDOFF_Y, 49.25, 51.85, 5.65, rot_deg=30.0))
 
-    # (d) Dual EMC-Separated Rear-to-Front Cable Channels
-    #     Aligned with Chassis_Core front port (X=92.5, Y in [-6,+6], Z in [28,36])
-    #     and routing out past the servos on both rear corners & cable boot channels!
-    c_port = Part.makeBox(10.0, 12.0, 8.5, App.Vector(84.5, -6.0, 28.0))
-    c_drop_r = Part.makeBox(8.0, 7.0, 16.0, App.Vector(92.0, +10.0, 14.0))
-    c_drop_l = Part.makeBox(8.0, 7.0, 14.0, App.Vector(92.0, -17.0, 31.0))
-    solid = solid.cut(c_port).cut(c_drop_r).cut(c_drop_l)
+    # (e) Rear-Bulkhead EMC Cable Distribution Channel (links Chassis_Core port directly to BOTH rear cable boots!)
+    #     Core cable tunnel exits at X=85.00, |Y|<=2.80, Z in [28.50, 37.00]
+    c_horiz = Part.makeBox(3.20, 29.00, 7.60, App.Vector(84.70, -14.50, 29.20))
+    c_drop_r = Part.makeBox(3.50, 5.80, 22.00, App.Vector(84.50, +10.20, 14.50))
+    c_rise_l = Part.makeBox(3.50, 5.80, 11.00, App.Vector(84.50, -16.00, 31.00))
+    solid = solid.cut(c_horiz).cut(c_drop_r).cut(c_rise_l)
 
-    # (e) Heavy-Duty 684ZZ Yaw Yoke Bearing Bores, Retention Shoulders, M4x20 Countersink & DIN 439 M4 Pocket
+    # (f) Heavy-Duty 684ZZ Yaw Yoke Bearing Bores, Retention Shoulders, M4x20 Countersink & DIN 439 M4 Pocket
     #     Upper 684ZZ: Z_world in [PIV_Z + 5.15, PIV_Z + 8.15] = [32.80, 35.80]
     #     Lower 684ZZ: Z_world in [PIV_Z - 8.15, PIV_Z - 5.15] = [19.50, 22.50]
     solid = solid.cut(Part.makeCylinder(2.10, 26.0, App.Vector(PIV_X, 0.0, z_lo_1 - 2.0), App.Vector(0, 0, 1)))  # Ø4.20 thru
-    # Inner race retention clearance bores (Ø6.40 mm -> 0.30 mm lip over 684ZZ outer ring!)
     solid = solid.cut(Part.makeCylinder(3.20, 1.00, App.Vector(PIV_X, 0.0, z_up_1 - 0.50), App.Vector(0, 0, 1)))
     solid = solid.cut(Part.makeCylinder(3.20, 1.00, App.Vector(PIV_X, 0.0, z_lo_2 - 0.50), App.Vector(0, 0, 1)))
-    # 684ZZ press-fit bores (Ø8.06 mm, depth 3.00 mm)
     solid = solid.cut(Part.makeCylinder(4.03, 3.02, App.Vector(PIV_X, 0.0, PIV_Z + 5.14), App.Vector(0, 0, 1)))
     solid = solid.cut(Part.makeCylinder(4.03, 3.02, App.Vector(PIV_X, 0.0, PIV_Z - 8.16), App.Vector(0, 0, 1)))
-    # Top 90° countersink for M4x20_Senkkopfschraube (R=3.95 at Z_top tapering to R=2.00 at Z_top - 2.15 = +8.28 > +8.15!)
     cs_top = Part.makeCone(2.06, 4.15, 2.32, App.Vector(PIV_X, 0.0, PIV_Z + 8.18), App.Vector(0, 0, 1))
     solid = solid.cut(cs_top)
-    # Bottom DIN 439 M4 hex nut pocket (SW = 7.12 mm, Z in [z_lo_1 - 0.1, PIV_Z - 8.55] = [16.75, 19.10])
     nut_p_bot = make_hex_prism(PIV_X, 0.0, z_lo_1 - 0.20, PIV_Z - 8.55, 7.12, rot_deg=0.0)
     solid = solid.cut(nut_p_bot)
 
-    # (f) Clean Front Clearance Trim on Servo Bulkheads so Head_Cardan & Pitch Yoke never bind at ±35° Pan
+    # (g) Clean Front Clearance Trim so Head_Cardan & Pitch Yoke never bind at ±35° Pan
     yaw_rel = Part.makeCylinder(10.50, 26.0, App.Vector(PIV_X, 0.0, PIV_Z - 13.0), App.Vector(0, 0, 1))
-    # Only subtract yaw_rel from areas outside the Yaw Yoke cheeks (keeps Yaw Yoke intact!)
-    yoke_keep = Part.makeBox(25.0, 2.0 * YAW_YOKE_R + 0.2, 26.0, App.Vector(145.0, -(YAW_YOKE_R + 0.1), PIV_Z - 13.0))
+    yoke_keep = Part.makeBox(30.0, 2.0 * YAW_YOKE_R + 0.2, 26.0, App.Vector(133.0, -(YAW_YOKE_R + 0.1), PIV_Z - 13.0))
     solid = solid.cut(yaw_rel.cut(yoke_keep))
 
+    solid = solid.removeSplitter()
+
+    # 1.6 Free-Edge 45° Tactile & Protective Chamfers (strictly avoiding Body_Bottom/Top, Core seam, flange seats & bearings!)
+    solid = _apply_convex_chamfer(
+        solid, "Head_Mount servo bay outer sills", 0.55,
+        lambda e, m, bb: bb.ZLength < 0.05 and m.x > 81.0 and (
+            (abs(m.z - 28.85) < 0.05 and m.y > 10.0) or
+            (abs(m.z - 26.45) < 0.05 and m.y < -10.0)
+        ),
+    )
+    solid = _apply_convex_chamfer(
+        solid, "Head_Mount mid-hull nose transitions", 0.50,
+        lambda e, m, bb: bb.XLength < 0.1 and bb.YLength < 0.1 and abs(m.x - x_nose_jct) < 0.15 and abs(abs(m.y) - y_mid_side) < 0.2 and bb.ZLength > 3.0,
+    )
+    solid = _apply_convex_chamfer(
+        solid, "Head_Mount front nose vertical corners", 0.75,
+        lambda e, m, bb: bb.XLength < 0.1 and bb.YLength < 0.1 and abs(m.x - X_MOUNT_END) < 0.15 and abs(abs(m.y) - y_end) < 0.25,
+    )
+    solid = _apply_convex_chamfer(
+        solid, "Head_Mount Yaw Yoke arms & gussets", 0.60,
+        lambda e, m, bb: m.x >= 134.8 and math.hypot(m.x - PIV_X, m.y) > 4.4 and (
+            (abs(abs(m.y) - YAW_YOKE_R) < 0.15 and (bb.ZLength < 0.05 or (bb.XLength > 1.0 and bb.ZLength > 1.0))) or
+            (m.x > PIV_X - 0.5 and bb.ZLength < 0.05 and math.hypot(m.x - PIV_X, m.y) > 5.0) or
+            (abs(m.x - 163.0) < 0.15 and bb.ZLength > 3.0)
+        ),
+    )
     solid = solid.removeSplitter()
     return solid
 
@@ -986,10 +1152,10 @@ def build_head_mandible_base():
         solid = solid.cut(Part.makeCylinder(1.35, 5.20, App.Vector(cx, cy, MAND_BASE_Z_BOT - 0.10), App.Vector(0, 0, 1)))
         solid = solid.cut(Part.makeCone(1.35, 0.05, 1.30, App.Vector(cx, cy, -22.85), App.Vector(0, 0, 1)))
 
-    # (e) 4x M3 MZ996 Servo Flange Screw Pilot Bores in Cradle Ears (Y = MAND_SRV_Y_CTR ± 24.5, X = MAND_PIV_X ± 5.0)
+    # (e) 4x M3 MZ996 Servo Flange Screw Pilot Bores in Cradle Ears (Ø2.80 mm, Y = MAND_SRV_Y_CTR ± 24.5, X = MAND_PIV_X ± 5.0)
     for hy in (MAND_SRV_Y_CTR - 24.50, MAND_SRV_Y_CTR + 24.50):
         for hx in (MAND_PIV_X - 5.00, MAND_PIV_X + 5.00):
-            solid = solid.cut(Part.makeCylinder(1.42, 8.20, App.Vector(hx, hy, -22.60), App.Vector(0, 0, 1)))
+            solid = solid.cut(Part.makeCylinder(1.40, 8.20, App.Vector(hx, hy, -22.60), App.Vector(0, 0, 1)))
 
     solid = solid.removeSplitter()
     return solid
@@ -1432,6 +1598,10 @@ def build_all():
     d_nut4  = App.openDocument(f"{COTS_DIR}/nut_m4_din439.FCStd")
     d_m4x20 = App.openDocument(f"{COTS_DIR}/screw_m4x20_countersunk.FCStd")
     d_m4x9  = App.openDocument(f"{COTS_DIR}/screw_m4_countersunk.FCStd")
+    d_m3x6  = App.openDocument(f"{COTS_DIR}/screw_m3x6_countersunk.FCStd")
+    d_m3x8  = App.openDocument(f"{COTS_DIR}/screw_m3x8_countersunk.FCStd")
+    d_m3bh6 = App.openDocument(f"{COTS_DIR}/screw_m3x6_button_head.FCStd")
+    d_nut3  = App.openDocument(f"{COTS_DIR}/nut_m3_din934.FCStd")
     d_ins2  = App.openDocument(f"{COTS_DIR}/insert_m2_ruthex.FCStd")
     d_cs2   = App.openDocument(f"{COTS_DIR}/screw_m2_countersunk.FCStd")
     d_bh2   = App.openDocument(f"{COTS_DIR}/screw_m2_button_head.FCStd")
@@ -1480,35 +1650,74 @@ def build_all():
     # 1. Stationary Front Mount & Z-Stacked 2x Miuzei MZ996 Neck Servos
     make_link("Head_Mount", "1. Heavy-Duty Front Mount & Z-Stack MZ996 Carrier (PETG)", d_mount.Head_Mount, App.Placement(), COLOR_ANTHRACITE)
 
-    # Right-handed rotation matrices for Z-stacked MZ996 servos:
-    # Left  (Upper, Z=39.10): e_x -> -X, e_y -> +Z, e_z -> +Y (bottom at Y = -17.50, spline at X=110.30, Y=+21.5..+25.5)
+    # 1b. 4x Front CFRP Clamping Fasteners at (128.0, ±12.0): 4x ISO 7380 M3x6 + 4x Captive DIN 934 M3 Nuts
+    grp_hm_hw = make_subgroup("Head_Mount_Fasteners", "1b. 4x Front CFRP Clamping Bolts (ISO 7380 M3x6 + Captive DIN 934 M3)")
+    rot_nut3 = App.Rotation(App.Vector(0, 0, 1), 30.0)
+    rot_hm_bot = App.Rotation(App.Vector(1, 0, 0), 180.0)
+    for tag_y, sy in [("L", +1.0), ("R", -1.0)]:
+        # Top: M3x6 seated on Body_Top (Z = 55.32 -> tip 49.32, clears Servo_Head_Left Z=49.20 & Canopy pocket Z=57.15!)
+        make_link(f"Head_Mount_Screw_Top_{tag_y}", f"Head Mount Top Bolt {tag_y} (ISO 7380 M3x6)",
+                  d_m3bh6.M3x6_Linsenkopfschraube, App.Placement(App.Vector(STANDOFF_X, sy * STANDOFF_Y, 55.32), App.Rotation()),
+                  COLOR_STEEL, parent=grp_hm_hw)
+        make_link(f"Head_Mount_Nut_Top_{tag_y}", f"Head Mount Captive Nut Top {tag_y} (DIN 934 M3)",
+                  d_nut3.M3_Sechskantmutter, App.Placement(App.Vector(STANDOFF_X, sy * STANDOFF_Y, 49.35), rot_nut3),
+                  COLOR_STEEL, parent=grp_hm_hw)
+        # Bottom: M3x6 seated under Body_Bottom (Z = -0.02 -> tip 5.98, clears Servo_Head_Right Z=6.10!)
+        make_link(f"Head_Mount_Screw_Bot_{tag_y}", f"Head Mount Bottom Bolt {tag_y} (ISO 7380 M3x6)",
+                  d_m3bh6.M3x6_Linsenkopfschraube, App.Placement(App.Vector(STANDOFF_X, sy * STANDOFF_Y, -0.02), rot_hm_bot),
+                  COLOR_STEEL, parent=grp_hm_hw)
+        make_link(f"Head_Mount_Nut_Bot_{tag_y}", f"Head Mount Captive Nut Bottom {tag_y} (DIN 934 M3)",
+                  d_nut3.M3_Sechskantmutter, App.Placement(App.Vector(STANDOFF_X, sy * STANDOFF_Y, 3.55), rot_nut3),
+                  COLOR_STEEL, parent=grp_hm_hw)
+
+    # Right-handed rotation matrices for forward-facing Z-stacked MZ996 servos (splines at X=118.00, boots rear!):
+    # Left  (Upper, Z=39.10): e_x -> +X, e_y -> -Z, e_z -> +Y (bottom at Y = -18.40, spline at X=118.00, Y=+20.6..+24.6)
     rot_srv_l = App.Rotation(App.Matrix(
-        -1,  0,  0, 0,
-         0,  0,  1, 0,
-         0,  1,  0, 0,
-         0,  0,  0, 1,
+        1,  0, 0, 0,
+        0,  0, 1, 0,
+        0, -1, 0, 0,
+        0,  0, 0, 1,
     ))
-    # Right (Lower, Z=16.20): e_x -> -X, e_y -> -Z, e_z -> -Y (bottom at Y = +17.50, spline at X=110.30, Y=-25.5..-21.5)
+    # Right (Lower, Z=16.20): e_x -> +X, e_y -> +Z, e_z -> -Y (bottom at Y = +18.40, spline at X=118.00, Y=-24.6..-20.6)
     rot_srv_r = App.Rotation(App.Matrix(
-        -1,  0,  0, 0,
-         0,  0, -1, 0,
-         0, -1,  0, 0,
-         0,  0,  0, 1,
+        1, 0,  0, 0,
+        0, 0, -1, 0,
+        0, 1,  0, 0,
+        0, 0,  0, 1,
     ))
+    p_srv_l = App.Placement(App.Vector(SRV_X_CTR, -SRV_Y_BOT, SRV_Z_L), rot_srv_l)
+    p_srv_r = App.Placement(App.Vector(SRV_X_CTR, +SRV_Y_BOT, SRV_Z_R), rot_srv_r)
     make_link("Servo_Head_Left", "2a. Parallel Neck Servo Left Upper (Miuzei MZ996)",
-              d_mz996.Servo_MZ996, App.Placement(App.Vector(SRV_X_CTR, -SRV_Y_BOT, SRV_Z_L), rot_srv_l), COLOR_SERVO)
+              d_mz996.Servo_MZ996, p_srv_l, COLOR_SERVO)
     make_link("Servo_Head_Right", "2b. Parallel Neck Servo Right Lower (Miuzei MZ996)",
-              d_mz996.Servo_MZ996, App.Placement(App.Vector(SRV_X_CTR, +SRV_Y_BOT, SRV_Z_R), rot_srv_r), COLOR_SERVO)
+              d_mz996.Servo_MZ996, p_srv_r, COLOR_SERVO)
+
+    # 2c. 8x DIN 7991 M3 Countersunk Neck Servo Screws (4x M3x6 rear clearing dovetail + 4x M3x8 front!)
+    grp_neck_scr = make_subgroup("Neck_Servo_Screws", "2c. 8x DIN 7991 M3 Neck Servo Screws (4x M3x6 Rear + 4x M3x8 Front)")
+    for tag_s, p_srv in [("L", p_srv_l), ("R", p_srv_r)]:
+        for tag_x, hx, d_scr, l_lbl in [("R", -24.5, d_m3x6.M3x6_Senkkopfschraube, "M3x6"),
+                                         ("F", +24.5, d_m3x8.M3x8_Senkkopfschraube, "M3x8")]:
+            for idx_y, hy in enumerate((-5.0, +5.0), start=1):
+                p_ns = p_srv.multiply(App.Placement(App.Vector(hx, hy, 30.50 + 1.10), App.Rotation()))
+                make_link(f"Neck_Servo_Screw_{tag_s}_{tag_x}{idx_y}",
+                          f"Neck Servo Screw {tag_s}-{tag_x}{idx_y} (DIN 7991 {l_lbl})",
+                          d_scr, p_ns, COLOR_STEEL, parent=grp_neck_scr)
 
     # Neutral IK solution (Pan=0°, Tilt=0°) for exact neutral horn & L=54.00 mm pushrod placement!
     a_l0, a_r0, hl0, hr0, sl0, sr0 = solve_parallel_ik(0.0, 0.0)
     assert a_l0 is not None and a_r0 is not None, "Neutral IK failed!"
     rot_horn_l0 = horn_rotation_matrix(a_l0, -1.0, +1.0)
     rot_horn_r0 = horn_rotation_matrix(a_r0, +1.0, -1.0)
+    p_horn_l0 = App.Placement(App.Vector(SRV_X_SPLINE, +HORN_Y_START, SRV_Z_L), rot_horn_l0)
+    p_horn_r0 = App.Placement(App.Vector(SRV_X_SPLINE, -HORN_Y_START, SRV_Z_R), rot_horn_r0)
     make_link("Servo_Horn_Left", f"3a. MZ996 25T Horn Left R=20 mm (Neutral {a_l0:+.1f}°)",
-              d_horn.Servo_MZ996_Horn, App.Placement(App.Vector(SRV_X_SPLINE, +HORN_Y_START, SRV_Z_L), rot_horn_l0), COLOR_HORN)
+              d_horn.Servo_MZ996_Horn, p_horn_l0, COLOR_HORN)
     make_link("Servo_Horn_Right", f"3b. MZ996 25T Horn Right R=20 mm (Neutral {a_r0:+.1f}°)",
-              d_horn.Servo_MZ996_Horn, App.Placement(App.Vector(SRV_X_SPLINE, -HORN_Y_START, SRV_Z_R), rot_horn_r0), COLOR_HORN)
+              d_horn.Servo_MZ996_Horn, p_horn_r0, COLOR_HORN)
+    make_link("Neck_Horn_Center_M3_L", "3c. Neck Servo Horn Center Spline Screw Left (ISO 7380 M3x6)",
+              d_m3bh6.M3x6_Linsenkopfschraube, p_horn_l0.multiply(App.Placement(App.Vector(0, 0, 5.22), App.Rotation())), COLOR_STEEL)
+    make_link("Neck_Horn_Center_M3_R", "3d. Neck Servo Horn Center Spline Screw Right (ISO 7380 M3x6)",
+              d_m3bh6.M3x6_Linsenkopfschraube, p_horn_r0.multiply(App.Placement(App.Vector(0, 0, 5.22), App.Rotation())), COLOR_STEEL)
 
     # 2. Identical Heavy-Duty M3 Uniball Pushrods (L = 54.00 mm)
     make_link("Pushrod_Left", f"4a. Heavy-Duty M3 Uniball Pushrod Left L={L_ROD:.2f} mm",
@@ -1561,11 +1770,11 @@ def build_all():
         0, 0, 0, 1,
     ))
     make_link("RPi_Camera_v3", "9a. Lower Visor: Raspberry Pi Camera Module 3 (COTS)",
-              d_cam.RPi_Camera_v3, App.Placement(P_PIV + App.Vector(CAM_X, 0.0, CAM_Z), rot_sensor_fwd), COLOR_PCB_GREEN)
+              d_cam.RPi_Camera_v3, App.Placement(P_PIV + App.Vector(CAM_X, 0.0, CAM_Z), rot_sensor_fwd), None)
     make_link("Ultrasonic_US100", "9b. Eye Line: US-100 / HC-SR04P 3.3V Ultrasonic (COTS)",
-              d_us.Ultrasonic_US100, App.Placement(P_PIV + App.Vector(US_X, 0.0, US_Z), rot_sensor_fwd), COLOR_PCB_BLUE)
+              d_us.Ultrasonic_US100, App.Placement(P_PIV + App.Vector(US_X, 0.0, US_Z), rot_sensor_fwd), None)
     make_link("Front_ToF_VL53L5CX", "9c. Upper Brow: VL53L5CX 9-Zone Front ToF (COTS)",
-              d_tof.VL53L5CX_Board, App.Placement(P_PIV + App.Vector(TOF_X, 0.0, TOF_Z), rot_sensor_fwd), COLOR_PCB_PURPLE)
+              d_tof.VL53L5CX_Board, App.Placement(P_PIV + App.Vector(TOF_X, 0.0, TOF_Z), rot_sensor_fwd), None)
 
     # Cover fasteners (4x Ruthex M2 + 4x M2x6 DIN 7991, all 4 cleanly seated on top_deck at Z_ins = 21.50!)
     grp_cov_fast = make_subgroup("Cover_Fasteners", "10. Head Cover Ruthex M2 & Screws (8x COTS)")
@@ -1625,7 +1834,10 @@ def build_all():
     make_link("Mandible_Bolt_L_M4x9", "Mandible Left Counter-Bearing Bolt M4x9.2 (DIN 7991)", d_m4x9.M4_Senkkopfschraube,
               App.Placement(P_PIV + App.Vector(MAND_PIV_X, +MAND_PIV_Y, -42.20), rot_flip_z), COLOR_STEEL, parent=grp_mand_hw)
 
-    # 4x Recessed ISO 7380 M2x5 Horn Screws bolting Left PETG Gear to MZ996 Ø20 mm Disc Horn (seat Z = -31.15 -> tip -26.15!)
+    # 4x Recessed ISO 7380 M2x5 Horn Screws + 1x ISO 7380 M3x6 Center Spline Screw on MZ996 Ø20 mm Disc Horn
+    make_link("Mandible_Disc_Center_M3", "Mandible Disc Center Spline Screw (ISO 7380 M3x6)", d_m3bh6.M3x6_Linsenkopfschraube,
+              App.Placement(P_PIV + App.Vector(MAND_PIV_X, +MAND_PIV_Y, -28.37), rot_flip_z),
+              COLOR_STEEL, parent=grp_mand_hw)
     for k in range(4):
         a = math.radians(k * 90.0 + 45.0)
         make_link(f"Mandible_Disc_Screw_M2_{k+1}", f"Mandible Disc Screw M2x5 #{k+1} (ISO 7380)", d_bh2.M2_Linsenkopfschraube,
@@ -1638,6 +1850,16 @@ def build_all():
         make_link(f"Mandible_Fin_Lock_M2_{tag}", f"Fin-Ray Dovetail Lock Screw M2x6 {tag} (DIN 7991)", d_cs2.M2_Senkkopfschraube,
                   App.Placement(P_PIV + App.Vector(MAND_PIV_X + lx, sy * MAND_PIV_Y + ly, MAND_FIN_Z_TOP - 0.02), App.Rotation()),
                   COLOR_STEEL, parent=grp_mand_hw)
+
+    # 4x DIN 7991 M3x8 Countersunk Mandible Servo Mounting Screws (head top Z=-10.90 -> 4.3 mm grip in PETG ears!)
+    ms_idx = 0
+    for hy in (MAND_SRV_Y_CTR - 24.50, MAND_SRV_Y_CTR + 24.50):
+        for hx in (MAND_PIV_X - 5.00, MAND_PIV_X + 5.00):
+            ms_idx += 1
+            make_link(f"Mandible_Servo_Screw_M3_{ms_idx}", f"Mandible Servo Screw M3x8 #{ms_idx} (DIN 7991)",
+                      d_m3x8.M3x8_Senkkopfschraube,
+                      App.Placement(P_PIV + App.Vector(hx, hy, -12.00 + 1.10), App.Rotation()),
+                      COLOR_STEEL, parent=grp_mand_hw)
 
     doc_asm.recompute()
     doc_asm.save()
@@ -1675,6 +1897,15 @@ def build_all():
         frozenset({"Mandible_Bolt_L_M4x9", "Head_Mandible_Gear_Left"}),
         frozenset({"Mandible_Fin_Lock_M2_L", "Head_Mandible_Gear_Left"}),
         frozenset({"Mandible_Fin_Lock_M2_R", "Head_Mandible_Gear_Right"}),
+        # Intentional 0.08 mm radial M3 self-tapping thread bite into Ø2.80 mm PETG servo pilot bores
+        *{frozenset({f"Neck_Servo_Screw_{s}_{x}{i}", "Head_Mount"}) for s in ("L", "R") for x in ("R", "F") for i in (1, 2)},
+        *{frozenset({f"Mandible_Servo_Screw_M3_{i}", "Head_Mandible_Base"}) for i in (1, 2, 3, 4)},
+        # Intentional M3 thread engagement into captive DIN 934 M3 nuts inside Head_Mount (128, ±12)
+        *{frozenset({f"Head_Mount_Screw_{tb}_{s}", f"Head_Mount_Nut_{tb}_{s}"}) for tb in ("Top", "Bot") for s in ("L", "R")},
+        # Intentional M3 center spline screw engagement into solid COTS MZ996 25T metal spline shafts
+        frozenset({"Neck_Horn_Center_M3_L", "Servo_Head_Left"}),
+        frozenset({"Neck_Horn_Center_M3_R", "Servo_Head_Right"}),
+        frozenset({"Mandible_Disc_Center_M3", "Servo_Mandible_MZ996"}),
     }
 
     print(f"\n--- 8a. Pairwise Internal 3D B-Rep Collision Check ({len(items)} components) ---")
@@ -1727,7 +1958,7 @@ def build_all():
         if co.isDerivedFrom("App::Link") or co.isDerivedFrom("Part::Feature"):
             try:
                 cs = co.Shape
-                if cs and not cs.isNull() and cs.BoundBox.XMax > 80.0 and cs.BoundBox.XLength < 500.0:
+                if cs and not cs.isNull() and cs.BoundBox.XMax > 70.0 and cs.BoundBox.XLength < 500.0:
                     ch_items.append((co.Name, cs))
             except Exception:
                 pass
@@ -1743,18 +1974,21 @@ def build_all():
     if max_ch_coll <= 1e-3:
         print("  ✅ ZERO COLLISIONS vs Chassis_Assembly (Body_Bottom, Body_Top, Core, Canopy, IMU) (0.0000 mm³)!")
 
-    # Load FL & FR Legs from body_assembly — split into BoundingBox-indexed sub-solids for 10x faster exact B-Rep sweeps!
+    # Load FL & FR Legs from body_assembly across FULL Coxa yaw sweep [-35°, -25°, 0°, +25°, +35°]!
     doc_body = App.openDocument(f"{V2_DIR}/body_assembly.FCStd")
     s_fl_neut = doc_body.getObject("Leg_Front_Left").Shape.copy()
     s_fr_neut = doc_body.getObject("Leg_Front_Right").Shape.copy()
-    s_fl_fwd = s_fl_neut.copy()
-    s_fl_fwd.rotate(App.Vector(86.0, +65.0, 0.0), App.Vector(0, 0, 1), -35.0)
-    s_fr_fwd = s_fr_neut.copy()
-    s_fr_fwd.rotate(App.Vector(86.0, -65.0, 0.0), App.Vector(0, 0, 1), +35.0)
+    leg_comps = [s_fl_neut, s_fr_neut]
+    for yaw_deg in (-35.0, -25.0, +25.0, +35.0):
+        s_fl_y = s_fl_neut.copy()
+        s_fl_y.rotate(App.Vector(86.0, +65.0, 0.0), App.Vector(0, 0, 1), yaw_deg)
+        s_fr_y = s_fr_neut.copy()
+        s_fr_y.rotate(App.Vector(86.0, -65.0, 0.0), App.Vector(0, 0, 1), -yaw_deg)
+        leg_comps.extend([s_fl_y, s_fr_y])
     leg_solids = [
-        sol for comp in (s_fl_neut, s_fr_neut, s_fl_fwd, s_fr_fwd)
+        sol for comp in leg_comps
         for sol in comp.Solids
-        if sol.BoundBox.XMax > 100.0 and min(abs(sol.BoundBox.YMin), abs(sol.BoundBox.YMax)) < 115.0
+        if sol.BoundBox.XMax > 70.0 and min(abs(sol.BoundBox.YMin), abs(sol.BoundBox.YMax)) < 115.0
     ]
 
     def vol_vs_list(shape_list_a, shape_list_b):
@@ -1767,7 +2001,7 @@ def build_all():
         return tot
 
     v_leg_neut = vol_vs_list([hs for _, hs in items], leg_solids)
-    print(f"  {'✅' if v_leg_neut < 1e-3 else '❌'} Neutral Head + Fin-Ray Mandibles <-> FL/FR Legs (Neutral & +35° Fwd Yaw): {v_leg_neut:.4f} mm³")
+    print(f"  {'✅' if v_leg_neut < 1e-3 else '❌'} Neutral Head + Neck Servos + Mandibles <-> FL/FR Legs (Full Coxa Yaw [-35°..+35°]): {v_leg_neut:.4f} mm³")
 
     # Stage 8c: Full 13-Pose 3D Parallel Kinematic Sweep (Pan ±35°, Tilt ±35°, Corners ±25° & ±30°!)
     print("\n--- 8c. Full 13-Pose 3D Parallel Kinematic Sweep (Pan ±35°, Tilt ±35°, Corners ±30°) ---")
@@ -1811,7 +2045,7 @@ def build_all():
         all_mov = [sc, srl, srr, shl, shr] + mov_head
         v_m = vol_vs_list(all_mov, stat_list)
         v_ch = vol_vs_list([srl, srr, shl, shr] + mov_head, ch_list)
-        v_lg = vol_vs_list([srl, srr] + mov_head, leg_solids)
+        v_lg = vol_vs_list([srl, srr, shl, shr] + mov_head, leg_solids)
         ok = (v_m < 1e-3 and v_ch < 1e-3 and v_lg < 1e-3)
         if not ok:
             sweep_ok = False

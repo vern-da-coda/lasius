@@ -564,14 +564,12 @@ def build_coxa_bracket_v2_shape():
     shape = core.fuse(s_clean_f).fuse(s_clean_r)
 
     # -------------------------------------------------------------
-    # 3. Clean Re-Bore of Femur Mounting Screws (M2)
+    # 3. Clean Re-Bore of Femur Servo Mounting Screws (4x M3 Pilot Ø2.80 mm)
+    #    Aligned 1:1 with Torcster NR-645 flange holes (X = 5.20 & 53.70, Y = 10.25 & 20.25)
     # -------------------------------------------------------------
-    bore_f1 = Part.makeCylinder(1.10, 20.00, App.Vector(53.15, 10.25, 0.00))
-    bore_f2 = Part.makeCylinder(1.10, 20.00, App.Vector(53.15, 20.25, 0.00))
-    bore_f3 = Part.makeCylinder(1.10, 20.00, App.Vector(4.65, 10.25, 0.00))
-    bore_f4 = Part.makeCylinder(1.10, 20.00, App.Vector(4.65, 20.25, 0.00))
-    for b in [bore_f1, bore_f2, bore_f3, bore_f4]:
-        shape = shape.cut(b)
+    for fx in (5.20, 53.70):
+        for fy in (10.25, 20.25):
+            shape = shape.cut(Part.makeCylinder(1.40, 20.00, App.Vector(fx, fy, 0.00)))
 
     # -------------------------------------------------------------
     # 4. Coxa Servo Pocket Clearance & Pivot Axis M4 Countersink
@@ -586,10 +584,10 @@ def build_coxa_bracket_v2_shape():
     servo_wire_clear = Part.makeBox(7.50, 8.15, 7.20, App.Vector(58.50, 3.85, 5.40))
     shape = shape.cut(servo_ear_recess).cut(servo_body_clear).cut(servo_wire_clear)
 
-    # Re-drill 4x Coxa servo mounting screw holes (X = 66.30 and 109.70, Z = 4.00 and 14.00)
-    for sx_c in [66.30, 109.70]:
-        for sz_c in [4.00, 14.00]:
-            shape = shape.cut(Part.makeCylinder(1.10, 20.00, App.Vector(sx_c, 15.00, sz_c), App.Vector(0, 1, 0)))
+    # Re-drill 4x Coxa servo mounting screw holes (M3 Pilot Ø2.80 mm, aligned 1:1 with NR-645 X = 61.70 & 110.20, Z = 4.00 & 14.00!)
+    for sx_c in (61.70, 110.20):
+        for sz_c in (4.00, 14.00):
+            shape = shape.cut(Part.makeCylinder(1.40, 20.00, App.Vector(sx_c, 15.00, sz_c), App.Vector(0, 1, 0)))
 
     # C. Coxa Pivot Axis (X = 74.70, Z = 9.00):
     #    - Coaxial M4 through-bore (D = 4.10 mm, R = 2.05 mm)
@@ -702,37 +700,9 @@ def build_coxa_bracket_v2_shape():
         shape = shape.cut(make_truss_chamfer_xz(ft, 0.05, -1.0, c=0.55))
 
     # -------------------------------------------------------------
-    # 8. Coxa Servo Compartment Top & Bottom Symmetrical 45-Degree A-Truss (w = 2.50 mm)
-    # -------------------------------------------------------------
-    p_c1_tb = App.Vector(69.50, 6.00, 0.0)
-    p_c2_tb = App.Vector(101.50, 6.00, 0.0)
-    p_c3_tb = App.Vector(85.50, 22.00, 0.0)
-    fc_tb = make_filleted_polygon_2d([p_c1_tb, p_c2_tb, p_c3_tb], R_FILLET)
-
-    p_l1_tb = App.Vector(67.50, 7.54, 0.0)
-    p_l2_tb = App.Vector(81.96, 22.00, 0.0)
-    p_l3_tb = App.Vector(67.50, 22.00, 0.0)
-    fl_tb = make_filleted_polygon_2d([p_l1_tb, p_l2_tb, p_l3_tb], R_FILLET)
-
-    p_r1_tb = App.Vector(89.04, 22.00, 0.0)
-    p_r2_tb = App.Vector(103.50, 7.54, 0.0)
-    p_r3_tb = App.Vector(103.50, 22.00, 0.0)
-    fr_tb = make_filleted_polygon_2d([p_r1_tb, p_r2_tb, p_r3_tb], R_FILLET)
-
-    # Cut Top Wall (Z in [18.0, 22.15]) + 0.55 mm x 45° outer mouth chamfers (Z = +22.15):
-    for f in [fc_tb, fl_tb, fr_tb]:
-        cut_top = f.extrude(App.Vector(0.0, 0.0, 10.0))
-        cut_top.translate(App.Vector(0.0, 0.0, 16.0))
-        shape = shape.cut(cut_top).cut(make_truss_chamfer_xy(f, 22.15, +1.0, c=0.55))
-
-    # Cut Bottom Wall (Z in [-4.15, 0.0]) + 0.55 mm x 45° outer mouth chamfers (Z = -4.15):
-    for f in [fc_tb, fl_tb, fr_tb]:
-        cut_bot = f.extrude(App.Vector(0.0, 0.0, 10.0))
-        cut_bot.translate(App.Vector(0.0, 0.0, -6.0))
-        shape = shape.cut(cut_bot).cut(make_truss_chamfer_xy(f, -4.15, -1.0, c=0.55))
-
-    # -------------------------------------------------------------
-    # 9. Rear Tail Block — Organic Corner Relief & Bionic Dorsal Sickle Crest
+    # 8. Rear Tail Block — Organic Corner Relief & Micro-Zip-Tie Saddle
+    #    (Full-height 45° Diamond Truss for Coxa Servo Cage is cut in Step 10b
+    #     AFTER fusing the raised Y=42.75 mm upper shear cheeks!)
     # -------------------------------------------------------------
     # The rear tail block (X in [105.0, 115.0]) stays solid around the Coxa servo screws (X = 109.7),
     # while eliminating the boxy 90° exterior rear corners at X = 115.0 with clean R = 3.50 mm rounds.
@@ -814,7 +784,136 @@ def build_coxa_bracket_v2_shape():
             shape = cand_in
             print(f"  Applied 0.55 mm x 45° inner U-rim chamfer around Hip-Servo pocket ({len(inner_top_rear)} edges).")
 
-    # 10. Fuse Bionic Dorsal Claw / Sickle Crest (Tibia-matched morphology + structural T-spine stiffening!)
+    # 10. Fuse Raised Coxa-Servo Upper Shear Cheeks (Y_coxa = 31.70 -> 42.75 mm, flush with NR-645 top!)
+    #     - Extends both existing 3.00 mm lateral cage walls (Z in [-4.15, -1.15] & [+19.15, +22.15])
+    #       vertically (0° overhang, 100% support-free!) to clamp the upper NR-645 gearhead laterally,
+    #       taking radial horn shear & bending loads directly off the plastic servo ears & M3 screws!
+    #     - Strictly spans X in [65.50, 106.40] (clears both mounting ears & all 4x M3x10 screws 100%,
+    #       R_max = 34.32 mm < 45.00 mm Core arc, 4.50 mm clear of horn, 8.55 mm clear of Body_Top!).
+    #     - Features 45° bionic top shoulder bevels, R = 1.00 mm Style-Guide outer edge fillet, and
+    #       0.45 mm x 45° inner lead-in chamfer for effortless servo drop-in assembly.
+    y_shear_bot = 27.50   # sunk 4.20 mm solidly into upper rail
+    y_shear_top = 42.75   # exact top face of NR-645 servo gearhead
+    x_s1, x_s2 = 65.50, 106.40
+    ch_s = 2.50           # 45° bionic shoulder bevels at front & rear top corners (>= 3.2 mm corner wall!)
+    shear_pts = [
+        App.Vector(x_s1,        y_shear_bot,        0.0),
+        App.Vector(x_s2,        y_shear_bot,        0.0),
+        App.Vector(x_s2,        y_shear_top - ch_s, 0.0),
+        App.Vector(x_s2 - ch_s, y_shear_top,        0.0),
+        App.Vector(x_s1 + ch_s, y_shear_top,        0.0),
+        App.Vector(x_s1,        y_shear_top - ch_s, 0.0),
+    ]
+    shear_face = make_filleted_polygon_2d(shear_pts, [0.0, 0.0, 1.60, 1.60, 1.60, 1.60])
+    for z_lo, z_out, z_in in [(-4.15, -4.15, -1.15), (19.15, 22.15, 19.15)]:
+        cheek_up = shear_face.extrude(App.Vector(0.0, 0.0, 3.00))
+        cheek_up.translate(App.Vector(0.0, 0.0, z_lo))
+        # Outer R = 1.00 mm Style-Guide fillet on upper silhouette edges (Y > 31.6)
+        out_e = [
+            e for e in cheek_up.Edges
+            if abs(e.BoundBox.ZMin - z_out) < 0.05 and abs(e.BoundBox.ZMax - z_out) < 0.05
+            and e.BoundBox.YMax > 31.8
+        ]
+        if out_e:
+            c_out = cheek_up.makeFillet(1.00, out_e)
+            if c_out.isValid() and len(c_out.Solids) == 1:
+                cheek_up = c_out
+        # Inner 0.45 mm x 45° servo drop-in lead-in chamfer along upper inner rim
+        in_e = [
+            e for e in cheek_up.Edges
+            if abs(e.BoundBox.ZMin - z_in) < 0.05 and abs(e.BoundBox.ZMax - z_in) < 0.05
+            and e.BoundBox.YMax > 31.8
+        ]
+        if in_e:
+            c_in = cheek_up.makeChamfer(0.45, in_e)
+            if c_in.isValid() and len(c_in.Solids) == 1:
+                cheek_up = c_in
+        shape = shape.fuse(cheek_up)
+    print("  Added raised Coxa-Servo upper shear cheeks (Y = 31.70 -> 42.75 mm, R=1.00 outer, 0.45 inner lead-in).")
+
+    # 10b. Unified 2-Tier 45° Truss with Mittelgurt Aligned 1:1 to Lying Femur-Servo Upper Cheek (s_clean_r)!
+    #      - Lower Rail  (Y =  0.05.. 6.00 mm): continues lying Femur-Servo lower cheek (s_clean_f, Y = 0..5.0)
+    #      - Lower Tier  (Y =  6.00..25.50 mm): bold 45° A-Truss (center ▲ pentagon + 2x 14.4 mm side triangles)
+    #      - Mittelgurt  (Y = 25.50..31.00 mm): 5.50 mm continuous structural beam directly continuing s_clean_r
+    #        (Y = 25.50..31.70 mm) AND supporting the Coxa_Servo flange shelf (Y = 30.90 mm)!
+    #      - Upper Tier  (Y = 31.00..39.75 mm): rigid 5-triangle 45° Warren-Truss (◤▲▼▲◥, w = 2.50 mm,
+    #        max bridge 13.96 mm -> 100% support-free!) bracing the 3.00 mm upper gearhead shear belt (39.75..42.75)!
+    dx_x1, dx_x2 = 68.00, 103.90
+    xc_2 = 0.5 * (dx_x1 + dx_x2)  # 85.95 mm
+    half_dx45 = 0.5 * DX_45       # 1.7678 mm -> exact 2.500 mm perpendicular diagonal width
+
+    # --- Tier 1 (Lower Bay: Y = 6.00 .. 25.50 mm, exact bottom of s_clean_r!) ---
+    y1_lo, y1_hi = 6.00, 25.50
+    x_a1, x_a2 = 69.95, 101.95    # 32.00 mm base -> 45° roof rises 16.00 mm from Y = 9.50 to apex (85.95, 25.50)!
+    y_knee = y1_hi - 0.5 * (x_a2 - x_a1)  # 9.50 mm
+    f_t1_ctr = make_filleted_polygon_2d([
+        App.Vector(x_a1, y1_lo,  0.0),
+        App.Vector(x_a2, y1_lo,  0.0),
+        App.Vector(x_a2, y_knee, 0.0),
+        App.Vector(xc_2, y1_hi,  0.0),
+        App.Vector(x_a1, y_knee, 0.0),
+    ], R_FILLET)
+    # Flanking 45° right triangles offset by exact DX_45 = 3.5355 mm from center 45° roof (14.41 mm legs!)
+    l_flank = (xc_2 - dx_x1) - DX_45  # 14.4145 mm
+    f_t1_l = make_filleted_polygon_2d([
+        App.Vector(dx_x1,           y1_hi - l_flank, 0.0),
+        App.Vector(dx_x1 + l_flank, y1_hi,           0.0),
+        App.Vector(dx_x1,           y1_hi,           0.0),
+    ], R_FILLET)
+    f_t1_r = make_filleted_polygon_2d([
+        App.Vector(dx_x2 - l_flank, y1_hi,           0.0),
+        App.Vector(dx_x2,           y1_hi - l_flank, 0.0),
+        App.Vector(dx_x2,           y1_hi,           0.0),
+    ], R_FILLET)
+
+    # --- Tier 2 (Upper Shear Bay: Y = 31.00 .. 39.75 mm, 5-triangle 45° Warren-Truss ◤▲▼▲◥!) ---
+    y2_lo, y2_hi = 31.00, 39.75
+    r_up = 1.10
+    h_tri = (y2_hi - y2_lo) - half_dx45  # 6.9822 mm -> 13.96 mm max top bridge, exact 45° legs!
+    xp_l = xc_2 - 0.25 * (dx_x2 - dx_x1)  # 76.975 mm (left ▲ peak)
+    xp_r = xc_2 + 0.25 * (dx_x2 - dx_x1)  # 94.925 mm (right ▲ peak)
+
+    f_t2_ol = make_filleted_polygon_2d([
+        App.Vector(dx_x1,         y2_hi - h_tri, 0.0),
+        App.Vector(dx_x1 + h_tri, y2_hi,         0.0),
+        App.Vector(dx_x1,         y2_hi,         0.0),
+    ], r_up)
+    f_t2_al = make_filleted_polygon_2d([
+        App.Vector(xp_l - h_tri, y2_lo,         0.0),
+        App.Vector(xp_l + h_tri, y2_lo,         0.0),
+        App.Vector(xp_l,         y2_lo + h_tri, 0.0),
+    ], r_up)
+    f_t2_mid = make_filleted_polygon_2d([
+        App.Vector(xc_2 - h_tri, y2_hi,         0.0),
+        App.Vector(xc_2,         y2_hi - h_tri, 0.0),
+        App.Vector(xc_2 + h_tri, y2_hi,         0.0),
+    ], r_up)
+    f_t2_ar = make_filleted_polygon_2d([
+        App.Vector(xp_r - h_tri, y2_lo,         0.0),
+        App.Vector(xp_r + h_tri, y2_lo,         0.0),
+        App.Vector(xp_r,         y2_lo + h_tri, 0.0),
+    ], r_up)
+    f_t2_or = make_filleted_polygon_2d([
+        App.Vector(dx_x2 - h_tri, y2_hi,         0.0),
+        App.Vector(dx_x2,         y2_hi - h_tri, 0.0),
+        App.Vector(dx_x2,         y2_hi,         0.0),
+    ], r_up)
+
+    for f_w, c_ch in [
+        (f_t1_ctr, 0.55), (f_t1_l, 0.55), (f_t1_r, 0.55),
+        (f_t2_ol,  0.45), (f_t2_al, 0.45), (f_t2_mid, 0.45), (f_t2_ar, 0.45), (f_t2_or, 0.45),
+    ]:
+        # Cut +Z lateral wall (Z in [19.15, 22.15]) + 45° outer mouth chamfer (Z = +22.15)
+        cut_pz = f_w.extrude(App.Vector(0.0, 0.0, 8.0))
+        cut_pz.translate(App.Vector(0.0, 0.0, 17.0))
+        shape = shape.cut(cut_pz).cut(make_truss_chamfer_xy(f_w, 22.15, +1.0, c=c_ch))
+        # Cut -Z lateral wall (Z in [-4.15, -1.15]) + 45° outer mouth chamfer (Z = -4.15)
+        cut_nz = f_w.extrude(App.Vector(0.0, 0.0, 8.0))
+        cut_nz.translate(App.Vector(0.0, 0.0, -6.0))
+        shape = shape.cut(cut_nz).cut(make_truss_chamfer_xy(f_w, -4.15, -1.0, c=c_ch))
+    print("  Cut 2-tier 45° Truss (Lower A-Truss + 5.5 mm Mittelgurt aligned to s_clean_r + Upper 5-triangle Warren-Truss).")
+
+    # 11. Fuse Bionic Dorsal Claw / Sickle Crest (Tibia-matched morphology + structural T-spine stiffening!)
     dorsal_crest = build_bionic_dorsal_sickle_crest()
     shape = shape.fuse(dorsal_crest)
 

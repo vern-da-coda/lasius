@@ -57,6 +57,8 @@ doc_w = App.openDocument(f"{hw_dir}/washer_m4_shim.FCStd")
 doc_n = App.openDocument(f"{hw_dir}/nut_m4_hex.FCStd")
 doc_n_low = App.openDocument(f"{hw_dir}/nut_m4_din439.FCStd")
 doc_s = App.openDocument(f"{hw_dir}/screw_m4_countersunk.FCStd")
+doc_s_m3x10 = App.openDocument(f"{hw_dir}/screw_m3x10_countersunk.FCStd")
+doc_s_m3bh6 = App.openDocument(f"{hw_dir}/screw_m3x6_button_head.FCStd")
 doc_s_m2 = App.openDocument(f"{hw_dir}/screw_m2_button_head.FCStd")
 doc_s_m2_cs = App.openDocument(f"{hw_dir}/screw_m2_countersunk.FCStd")
 doc_ins_m2 = App.openDocument(f"{hw_dir}/insert_m2_ruthex.FCStd")
@@ -136,6 +138,20 @@ def check_leg_collisions(asm_part, title):
             if base1 == base2 and (
                 {leaf1, leaf2} == {"Femur_Servo_Body", "Femur_Servo_Horn"}
                 or {leaf1, leaf2} == {"Knee_Servo_Body", "Knee_Servo_Horn"}
+            ):
+                continue
+            # Skip intentional M3 center spline screw engagement into solid COTS 25T metal spline shaft
+            if (
+                {leaf1, leaf2} == {"Hip_Horn_Center_M3", "Femur_Servo_Body"}
+                or {leaf1, leaf2} == {"Knee_Horn_Center_M3", "Knee_Servo_Body"}
+            ):
+                continue
+            # Skip intentional 0.08 mm radial M3 self-tapping thread bite into Ø2.80 mm PETG servo pilot bores
+            if (
+                (("Coxa_Servo_Screw_M3_" in leaf1 or "Femur_Servo_Screw_M3_" in leaf1) and leaf2 == "Coxa")
+                or (("Coxa_Servo_Screw_M3_" in leaf2 or "Femur_Servo_Screw_M3_" in leaf2) and leaf1 == "Coxa")
+                or ("Knee_Servo_Screw_M3_" in leaf1 and leaf2 == "Tibia_Body")
+                or ("Knee_Servo_Screw_M3_" in leaf2 and leaf1 == "Tibia_Body")
             ):
                 continue
             if s1.BoundBox.intersect(s2.BoundBox):
@@ -239,9 +255,9 @@ make_link(doc_l, asm_l, "Knee_Screw",   "Knee M4 Countersunk Screw",          do
 #    RotX(-90°) maps screw local +Z (head) -> +Y_femur, local -Z (shank) -> -Y_femur!
 COLOR_STEEL = (0.78, 0.80, 0.84)
 rot_m2_fem_l = App.Rotation(App.Vector(1, 0, 0), -90.0)
-for grp_name, grp_lbl, px_fem, prefix in [
-    ("Hip_Horn_Screws",  "Hip Servo Horn Screws (4x M2x5 ISO 7380)",  0.00,   "Hip_Horn_M2"),
-    ("Knee_Horn_Screws", "Knee Servo Horn Screws (4x M2x5 ISO 7380)", 100.00, "Knee_Horn_M2"),
+for grp_name, grp_lbl, px_fem, prefix, ctr_name in [
+    ("Hip_Horn_Screws",  "Hip Servo Horn Screws (4x M2x5 + 1x M3x6 Center, ISO 7380)",  0.00,   "Hip_Horn_M2",  "Hip_Horn_Center_M3"),
+    ("Knee_Horn_Screws", "Knee Servo Horn Screws (4x M2x5 + 1x M3x6 Center, ISO 7380)", 100.00, "Knee_Horn_M2", "Knee_Horn_Center_M3"),
 ]:
     grp = doc_l.addObject("App::Part", grp_name)
     grp.Label = grp_lbl
@@ -251,9 +267,28 @@ for grp_name, grp_lbl, px_fem, prefix in [
     grp.Origin.Visibility = False
     grp.Visibility = True
     asm_l.addObject(grp)
+    p_ctr_s = p_femur_l.multiply(App.Placement(App.Vector(px_fem, 29.32, 0.0), rot_m2_fem_l))
+    make_link(doc_l, grp, ctr_name, f"{ctr_name} (ISO 7380 M3x6 Spline Screw)", doc_s_m3bh6.M3x6_Linsenkopfschraube, p_ctr_s, COLOR_STEEL)
     for idx, (dx, dz) in enumerate([(8.0, 0.0), (-8.0, 0.0), (0.0, 8.0), (0.0, -8.0)], start=1):
         p_scr = p_femur_l.multiply(App.Placement(App.Vector(px_fem + dx, 31.52, dz), rot_m2_fem_l))
         make_link(doc_l, grp, f"{prefix}_{idx}", f"{prefix}_{idx} (ISO 7380 M2x5)", doc_s_m2.M2_Linsenkopfschraube, p_scr, COLOR_STEEL)
+
+# E. 8x DIN 7991 M3 x 10 mm Countersunk Servo Mounting Screws (4x Coxa Servo + 4x Femur Servo)
+for grp_name, grp_lbl, p_srv, prefix in [
+    ("Coxa_Servo_Screws",  "2b. Coxa Servo Screws (4x DIN 7991 M3x10)",  p_c_servo_l, "Coxa_Servo_Screw_M3"),
+    ("Femur_Servo_Screws", "3c. Femur Servo Screws (4x DIN 7991 M3x10)", p_f_servo_l, "Femur_Servo_Screw_M3"),
+]:
+    grp = doc_l.addObject("App::Part", grp_name)
+    grp.Label = grp_lbl
+    for o in grp.Origin.OutList:
+        if hasattr(o, "Visibility"):
+            o.Visibility = False
+    grp.Origin.Visibility = False
+    grp.Visibility = True
+    asm_l.addObject(grp)
+    for idx, (hx, hy) in enumerate([(-13.0, -5.0), (-13.0, 5.0), (35.5, -5.0), (35.5, 5.0)], start=1):
+        p_s3 = p_srv.multiply(App.Placement(App.Vector(hx, hy, -9.30 + 1.10), App.Rotation()))
+        make_link(doc_l, grp, f"{prefix}_{idx}", f"{prefix}_{idx} (DIN 7991 M3x10)", doc_s_m3x10.M3x10_Senkkopfschraube, p_s3, COLOR_STEEL)
 
 doc_l.recompute()
 doc_l.save()
@@ -326,7 +361,7 @@ make_link(
     "2. Encapsulated Leg ADC (Unmirrored COTS ADS1115)",
     doc_ads.ADS1115_Board,
     p_ads_r,
-    (0.04, 0.38, 0.88),
+    None,
 )
 make_link(
     doc_r,
@@ -529,9 +564,9 @@ make_link(doc_r, asm_r, "Knee_Screw",   "Knee M4 Countersunk Screw",          do
 # 6. 8x M2 x 5 mm Servo Horn Screws (ISO 7380) fastening Mirrored Right Femur Front Jaw (Y = -31.52 mm) to Hip & Knee Horns
 #    RotX(+90°) maps screw local +Z (head) -> -Y_femur, local -Z (shank) -> +Y_femur (into horn at Y = -29.30..-26.80)!
 rot_m2_fem_r = App.Rotation(App.Vector(1, 0, 0), 90.0)
-for grp_name, grp_lbl, px_fem, prefix in [
-    ("Hip_Horn_Screws",  "Hip Servo Horn Screws Right (4x M2x5 ISO 7380)",  0.00,   "Hip_Horn_M2"),
-    ("Knee_Horn_Screws", "Knee Servo Horn Screws Right (4x M2x5 ISO 7380)", 100.00, "Knee_Horn_M2"),
+for grp_name, grp_lbl, px_fem, prefix, ctr_name in [
+    ("Hip_Horn_Screws",  "Hip Servo Horn Screws Right (4x M2x5 + 1x M3x6 Center, ISO 7380)",  0.00,   "Hip_Horn_M2",  "Hip_Horn_Center_M3"),
+    ("Knee_Horn_Screws", "Knee Servo Horn Screws Right (4x M2x5 + 1x M3x6 Center, ISO 7380)", 100.00, "Knee_Horn_M2", "Knee_Horn_Center_M3"),
 ]:
     grp = doc_r.addObject("App::Part", grp_name)
     grp.Label = grp_lbl
@@ -541,9 +576,29 @@ for grp_name, grp_lbl, px_fem, prefix in [
     grp.Origin.Visibility = False
     grp.Visibility = True
     asm_r.addObject(grp)
+    p_ctr_s = p_femur_l.multiply(App.Placement(App.Vector(px_fem, -29.32, 0.0), rot_m2_fem_r))
+    make_link(doc_r, grp, ctr_name, f"{ctr_name} Right (ISO 7380 M3x6 Spline Screw)", doc_s_m3bh6.M3x6_Linsenkopfschraube, p_ctr_s, COLOR_STEEL)
     for idx, (dx, dz) in enumerate([(8.0, 0.0), (-8.0, 0.0), (0.0, 8.0), (0.0, -8.0)], start=1):
         p_scr = p_femur_l.multiply(App.Placement(App.Vector(px_fem + dx, -31.52, dz), rot_m2_fem_r))
         make_link(doc_r, grp, f"{prefix}_{idx}", f"{prefix}_{idx} (ISO 7380 M2x5)", doc_s_m2.M2_Linsenkopfschraube, p_scr, COLOR_STEEL)
+
+# 7. 12x DIN 7991 M3 x 10 mm Countersunk Servo Mounting Screws Right (4x Coxa + 4x Femur + 4x Knee, all unmirrored!)
+for parent_grp, grp_name, grp_lbl, p_srv, prefix in [
+    (asm_r,        "Coxa_Servo_Screws",  "2b. Coxa Servo Screws Right (4x DIN 7991 M3x10)",  p_c_servo_r, "Coxa_Servo_Screw_M3"),
+    (asm_r,        "Femur_Servo_Screws", "3c. Femur Servo Screws Right (4x DIN 7991 M3x10)", p_f_servo_r, "Femur_Servo_Screw_M3"),
+    (tibia_part_r, "Knee_Servo_Screws",  "2c. Knee Servo Screws Right (4x DIN 7991 M3x10)",  p_k_servo_r, "Knee_Servo_Screw_M3"),
+]:
+    grp = doc_r.addObject("App::Part", grp_name)
+    grp.Label = grp_lbl
+    for o in grp.Origin.OutList:
+        if hasattr(o, "Visibility"):
+            o.Visibility = False
+    grp.Origin.Visibility = False
+    grp.Visibility = True
+    parent_grp.addObject(grp)
+    for idx, (hx, hy) in enumerate([(-13.0, -5.0), (-13.0, 5.0), (35.5, -5.0), (35.5, 5.0)], start=1):
+        p_s3 = p_srv.multiply(App.Placement(App.Vector(hx, hy, -9.30 + 1.10), App.Rotation()))
+        make_link(doc_r, grp, f"{prefix}_{idx}", f"{prefix}_{idx} (DIN 7991 M3x10)", doc_s_m3x10.M3x10_Senkkopfschraube, p_s3, COLOR_STEEL)
 
 doc_r.recompute()
 doc_r.save()

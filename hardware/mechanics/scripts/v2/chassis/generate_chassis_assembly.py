@@ -59,6 +59,11 @@ def build_chassis_assembly():
     doc_imu = App.openDocument(f"{cots_dir}/bno085_board.FCStd")
     doc_mag = App.openDocument(f"{cots_dir}/magnet_5x2.FCStd")
     doc_s_m2 = App.openDocument(f"{cots_dir}/screw_m2_button_head.FCStd")
+    doc_s_m2x4 = App.openDocument(f"{cots_dir}/screw_m2x4_button_head.FCStd")
+    doc_s_m25 = App.openDocument(f"{cots_dir}/screw_m25x5_button_head.FCStd")
+    doc_s_m25_ny = App.openDocument(f"{cots_dir}/screw_m25x4_nylon_button_head.FCStd")
+    doc_s_m3bh6 = App.openDocument(f"{cots_dir}/screw_m3x6_button_head.FCStd")
+    doc_s_m3x10 = App.openDocument(f"{cots_dir}/screw_m3x10_countersunk.FCStd")
 
     asm_part = doc.addObject("App::Part", "Chassis_Assembly")
     asm_part.Label = "Lasius Chassis Assembly v2 (CFRP Plates + Monocoque Core + Torso Electronics)"
@@ -178,7 +183,7 @@ def build_chassis_assembly():
         "7b. 3A-6S UBEC 5V Step-Down (Pi Logic Power, +Y Flank, COTS)",
         doc_ubec.UBEC_3A,
         App.Placement(App.Vector(0.00, 39.50, 56.52), App.Rotation()),
-        (0.12, 0.58, 0.32),
+        None,
     )
 
     # 7c. Dual Hobbywing BEC 10A V2-Car Servo UBECs (6.0V, 45x20x16.2mm) Symmetrically on Rear Deck of RPi Mount
@@ -189,14 +194,14 @@ def build_chassis_assembly():
         "7c. Hobbywing BEC 10A V2-Car Left 6.0V (Rear Deck +Y, HW30603003, COTS)",
         doc_ubec_hw.UBEC_Hobbywing_10A,
         App.Placement(App.Vector(-79.50, +21.50, 56.52), App.Rotation()),
-        (0.10, 0.11, 0.14),
+        None,
     )
     make_link(
         "UBEC_Hobbywing_Right",
         "7d. Hobbywing BEC 10A V2-Car Right 6.0V (Rear Deck -Y, HW30603003, COTS)",
         doc_ubec_hw.UBEC_Hobbywing_10A,
         App.Placement(App.Vector(-79.50, -21.50, 56.52), App.Rotation()),
-        (0.10, 0.11, 0.14),
+        None,
     )
 
     # 7e. Rear Telemetry Cockpit (Option 3) Controls on Chassis_RPi_Mount 45° rear bevels & rear slope:
@@ -295,10 +300,11 @@ def build_chassis_assembly():
         COLOR_CANOPY,
     )
 
-    # 9. 24x ISO 7380 M2 x 5 mm Servo Horn Screws fastening Body_Top (Z = 55.30 mm) to all 6 Coxa Servo Horns
-    #    4x M2 on Ø16.00 mm BCD around each Coxa pivot ear (head seated at Z = 55.32 mm, clears Canopy @ (0,±83)!)
+    # 9. 24x ISO 7380 M2 x 5 mm + 6x ISO 7380 M3 x 6 mm Center Spline Screws on all 6 Coxa Servo Horns
+    #    - 4x M2 on Ø16.00 mm BCD around each Coxa pivot ear (seated at Z = 55.32 mm)
+    #    - 1x M3x6 center spline screw seated on horn top at Z = 53.27 mm (recessed inside Ø8 mm Body_Top bore!)
     coxa_screws_grp = doc.addObject("App::Part", "Coxa_Horn_Screws")
-    coxa_screws_grp.Label = "9. 24x M2x5 Coxa Servo Horn Screws (ISO 7380, 6x Ø16 mm BCD)"
+    coxa_screws_grp.Label = "9. 24x M2x5 + 6x M3x6 Coxa Servo Horn Screws (ISO 7380)"
     for o in coxa_screws_grp.Origin.OutList:
         if hasattr(o, "Visibility"):
             o.Visibility = False
@@ -315,6 +321,14 @@ def build_chassis_assembly():
         ("RR", -86.0, -65.0),
     ]
     for tag, cx, cy in coxa_ears:
+        make_link(
+            f"Coxa_Horn_Center_M3_{tag}",
+            f"Coxa Horn Center Spline Screw {tag} (ISO 7380 M3x6)",
+            doc_s_m3bh6.M3x6_Linsenkopfschraube,
+            App.Placement(App.Vector(cx, cy, 53.27), App.Rotation()),
+            (0.78, 0.80, 0.84),
+            parent=coxa_screws_grp,
+        )
         for idx, (dx, dy) in enumerate([(8.0, 0.0), (-8.0, 0.0), (0.0, 8.0), (0.0, -8.0)], start=1):
             make_link(
                 f"Coxa_Horn_M2_{tag}_{idx}",
@@ -325,19 +339,137 @@ def build_chassis_assembly():
                 parent=coxa_screws_grp,
             )
 
+    def make_subgroup(name, label):
+        grp = doc.addObject("App::Part", name)
+        grp.Label = label
+        for o in grp.Origin.OutList:
+            if hasattr(o, "Visibility"):
+                o.Visibility = False
+        grp.Origin.Visibility = False
+        grp.Visibility = True
+        asm_part.addObject(grp)
+        return grp
+
+    COLOR_STEEL = (0.78, 0.80, 0.84)
+    COLOR_NYLON = (0.94, 0.93, 0.88)
+    rot_flip_z = App.Rotation(App.Vector(1, 0, 0), 180.0)
+
+    # 10. Structural Chassis Clamping Fasteners (10x DIN 7991 M3x10 Countersunk — zero loose internal nuts!)
+    clamp_grp = make_subgroup(
+        "Chassis_Clamping_Fasteners",
+        "10. Structural Chassis Fasteners (10x DIN 7991 M3x10: 4x Belly + 4x RPi Mount + 2x Rear Tail)",
+    )
+    # 10a. 4x Belly Pan -> Body_Bottom -> Standoff_M3x50 (DIN 7991 M3x10, flush Z = -2.40 -> +7.60)
+    # 10b. 4x Chassis_RPi_Mount -> Body_Top -> Standoff_M3x50 (DIN 7991 M3x10, flush Z = 57.30 -> 47.30)
+    for tag, sx, sy in [("FL", +45.0, +30.0), ("FR", +45.0, -30.0), ("RL", -45.0, +30.0), ("RR", -45.0, -30.0)]:
+        make_link(
+            f"Belly_Pan_Screw_M3_{tag}",
+            f"Belly Pan Standoff Screw {tag} (DIN 7991 M3x10)",
+            doc_s_m3x10.M3x10_Senkkopfschraube,
+            App.Placement(App.Vector(sx, sy, -2.40), rot_flip_z),
+            COLOR_STEEL,
+            parent=clamp_grp,
+        )
+        make_link(
+            f"RPi_Mount_Screw_M3_{tag}",
+            f"RPi Mount Standoff Screw {tag} (DIN 7991 M3x10)",
+            doc_s_m3x10.M3x10_Senkkopfschraube,
+            App.Placement(App.Vector(sx, sy, 57.30), App.Rotation()),
+            COLOR_STEEL,
+            parent=clamp_grp,
+        )
+    # 10c. 2x Rear Tail clamping at (-90.0, 0.0) & (-120.0, 0.0): DIN 7991 M3x10 through RPi_Mount + Body_Top into Tail_Mount
+    for tag, rx in [("Mid90", -90.0), ("Rear120", -120.0)]:
+        make_link(
+            f"Rear_Tail_Screw_M3_{tag}",
+            f"Rear Tail Clamping Screw {tag} (DIN 7991 M3x10)",
+            doc_s_m3x10.M3x10_Senkkopfschraube,
+            App.Placement(App.Vector(rx, 0.0, 57.30), App.Rotation()),
+            COLOR_STEEL,
+            parent=clamp_grp,
+        )
+
+    # 11. Torso Electronics & Cockpit Mounting Screws (18x COTS: 4x RPi4, 4x BNO085 Nylon, 4x ToF, 4x OLED, 2x Switch)
+    elec_grp = make_subgroup(
+        "Chassis_Electronics_Screws",
+        "11. 18x Torso Electronics & Cockpit Screws (RPi4, BNO085 Nylon, ToF, OLED, Switch)",
+    )
+    # 11a. 4x Raspberry Pi 4 M2.5x5 Button-Head Screws (PCB top Z = 61.20 -> seated Z = 61.22, tip Z = 56.22!)
+    for idx, (rx, ry) in enumerate([(-39.0, -24.5), (-39.0, +24.5), (+19.0, -24.5), (+19.0, +24.5)], start=1):
+        make_link(
+            f"RPi4_Screw_M25_{idx}",
+            f"Raspberry Pi 4 Mounting Screw #{idx} (ISO 7380 M2.5x5)",
+            doc_s_m25.M25x5_Linsenkopfschraube,
+            App.Placement(App.Vector(rx, ry, 61.22), App.Rotation()),
+            COLOR_STEEL,
+            parent=elec_grp,
+        )
+    # 11b. 4x Adafruit BNO085 Non-Magnetic Nylon M2.5x4 Screws (PCB top Z = 59.92 -> seated Z = 59.94, tip Z = 55.94!)
+    for idx, (dx, dy) in enumerate([(-8.89, -10.16), (-8.89, +10.16), (+8.89, -10.16), (+8.89, +10.16)], start=1):
+        make_link(
+            f"BNO085_Screw_M25_Nylon_{idx}",
+            f"BNO085 IMU Non-Magnetic Screw #{idx} (ISO 7380 M2.5x4 Nylon)",
+            doc_s_m25_ny.M25x4_Nylon_Linsenkopfschraube,
+            App.Placement(App.Vector(75.0 + dx, dy, 59.94), App.Rotation()),
+            COLOR_NYLON,
+            parent=elec_grp,
+        )
+    # 11c. 4x Downward VL53L5CX ToF M2x5 Screws (PCB top Z = -2.75 -> seated Z = -2.73, tip Z = -7.73 in Belly_Pan!)
+    for idx, (dx, dy) in enumerate([(-10.5, -6.5), (-10.5, +6.5), (+10.5, -6.5), (+10.5, +6.5)], start=1):
+        make_link(
+            f"ToF_Belly_Screw_M2_{idx}",
+            f"Belly Pan VL53L5CX ToF Screw #{idx} (ISO 7380 M2x5)",
+            doc_s_m2.M2_Linsenkopfschraube,
+            App.Placement(App.Vector(-58.5 + dx, dy, -2.73), App.Rotation()),
+            COLOR_STEEL,
+            parent=elec_grp,
+        )
+    # 11d. 4x 0.96" OLED HUD M2x4 Screws (tilted -27° on rear slope, PCB top Z_loc = 1.20 -> seated Z_loc = 1.22!)
+    p_oled_base = App.Placement(App.Vector(-106.50, 0.00, 70.85), App.Rotation(App.Vector(0, 1, 0), -27.0))
+    for idx, (hx, hy) in enumerate([(-11.5, -11.5), (-11.5, +11.5), (+11.5, -11.5), (+11.5, +11.5)], start=1):
+        p_os = p_oled_base.multiply(App.Placement(App.Vector(hx, hy, 1.22), App.Rotation()))
+        make_link(
+            f"OLED_HUD_Screw_M2_{idx}",
+            f"0.96\" OLED HUD Screw #{idx} (ISO 7380 M2x4)",
+            doc_s_m2x4.M2x4_Linsenkopfschraube,
+            p_os,
+            COLOR_STEEL,
+            parent=elec_grp,
+        )
+    # 11e. 2x 3P3T Master Slide Switch M2x5 Screws on Rear Left 45° Bevel (flange outer X_loc = -1.22 -> seated -1.24, shank +X_loc!)
+    p_sw_base = App.Placement(App.Vector(-116.00, +14.50, 59.00), App.Rotation(App.Vector(0, 0, 1), -45.0))
+    rot_m2_to_px = App.Rotation(App.Vector(0, 1, 0), -90.0)  # local +Z -> -X_loc (head outward), local -Z -> +X_loc (shank inward!)
+    for idx, ly in enumerate((-7.50, +7.50), start=1):
+        p_ss = p_sw_base.multiply(App.Placement(App.Vector(-1.24, ly, 0.0), rot_m2_to_px))
+        make_link(
+            f"Switch_Master_Screw_M2_{idx}",
+            f"3P3T Master Switch Screw #{idx} (ISO 7380 M2x5)",
+            doc_s_m2.M2_Linsenkopfschraube,
+            p_ss,
+            COLOR_STEEL,
+            parent=elec_grp,
+        )
+
     doc.recompute()
     doc.save()
     bbox = asm_part.Shape.BoundBox
     print(f"✔ Saved Chassis Assembly: {fcstd_path}")
     print(f"  Valid: {asm_part.Shape.isValid()}, BB: X=[{bbox.XMin:.2f}, {bbox.XMax:.2f}], Y=[{bbox.YMin:.2f}, {bbox.YMax:.2f}], Z=[{bbox.ZMin:.2f}, {bbox.ZMax:.2f}]")
 
-    # Collision Check
+    # Collision Check (allow ONLY intentional thread engagement in Standoff_M3x50 & PETG pilot bores!)
+    mating_pairs = {
+        frozenset({"Chassis_Clamping_Fasteners", "Chassis_Core_Assembly"}),  # M3x10 threaded into M3x50 Standoff minor bore
+        frozenset({"Chassis_Electronics_Screws", "Chassis_RPi_Mount"}),      # Self-tapping M2.5/M2 in PETG pilot bores
+        frozenset({"Chassis_Electronics_Screws", "Chassis_Belly_Pan"}),      # Self-tapping M2 in ToF PETG bosses
+    }
     items = [(o.Name, o.Shape) for o in asm_part.Group if hasattr(o, "Shape") and not o.Shape.isNull()]
     max_coll = 0.0
     for i in range(len(items)):
         for j in range(i + 1, len(items)):
             n1, s1 = items[i]
             n2, s2 = items[j]
+            if frozenset({n1, n2}) in mating_pairs:
+                continue
             if s1.BoundBox.intersect(s2.BoundBox):
                 v = s1.common(s2).Volume
                 if v > 1e-4:

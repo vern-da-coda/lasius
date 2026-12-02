@@ -177,14 +177,23 @@ def build_monolithic_canopy():
     canopy_solid = canopy_solid.cut(fuse_aperture)
 
     # -------------------------------------------------------------------------
-    # 5d2. Rear Slope 0.96" OLED Telemetry HUD Viewport Window (X in [-119.2, -98.2], Y in [-14.0, +14.0]):
-    #      Vertical (+Z) extruded viewport framing the tilted 0.96" SSD1306 Dual-Zone OLED mounted on
+    # 5d2. Rear Slope 0.96" OLED Telemetry HUD Viewport Window (X in [-120.2, -98.2], Y in [-14.0, +14.0]):
+    #      Vertical (+Z) extruded viewport framing the tilted 0.96" SSD1306 Dual-Zone OLED + 4x M2x4 heads mounted on
     #      Chassis_RPi_Mount (-106.5, 0.0, Z_pcb = 70.85, tilt -27°). Keeps zero wires on Canopy and
     #      preserves 100% straight vertical (+Z) magnetic canopy lift-off without snagging!
     # -------------------------------------------------------------------------
-    w_oled_win = make_filleted_wire(-119.20, -98.20, -14.00, 14.00, 1.40, 62.0)
+    w_oled_win = make_filleted_wire(-120.20, -98.20, -14.00, 14.00, 1.40, 62.0)
     oled_viewport = Part.Face(w_oled_win).extrude(App.Vector(0.0, 0.0, 24.0))
     canopy_solid = canopy_solid.cut(oled_viewport)
+
+    # -------------------------------------------------------------------------
+    # 5d3. Two Hidden Underside Screw-Head Relief Pockets at Front Head_Mount Bolts (128.0, ±12.0 mm):
+    #      Clears the 2x ISO 7380 M3x6 button heads seated on top of immutable Body_Top (Z = 55.32..56.97 mm)
+    #      by +0.18 mm vertically (pocket ceiling Z = 57.15 mm) while preserving > 1.70 mm solid outer Canopy skin!
+    # -------------------------------------------------------------------------
+    for sy_hm in (-12.0, +12.0):
+        hm_pocket = Part.makeCylinder(3.30, 57.15 - (z_base - 1.0), App.Vector(128.0, sy_hm, z_base - 1.0), App.Vector(0, 0, 1))
+        canopy_solid = canopy_solid.cut(hm_pocket)
 
     # -------------------------------------------------------------------------
     # 5e. 4x Internal Self-Centering Magnetic Bosses & Cup Skirts at (±48.0, ±36.0 mm):

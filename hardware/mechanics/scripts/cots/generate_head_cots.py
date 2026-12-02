@@ -10,7 +10,7 @@ Components:
   5. Miuzei MZ996 15 kg*cm Standard Metal-Gear Servo (cots/servo_mz996.FCStd)
   6. MZ996 25T Single-Arm Servo Horn R=20 mm (cots/servo_mz996_horn.FCStd)
   7. MZ996 25T Round Disc Horn Ø20 mm (cots/servo_mz996_disc.FCStd)
-  8. Heavy-Duty M3 Uniball Pushrod L=65.00 mm (cots/pushrod_m3_heavy_duty.FCStd)
+  8. Heavy-Duty M3 Uniball Pushrod L=50.00 mm (cots/pushrod_m3_heavy_duty.FCStd)
   9. US-100 / HC-SR04P 3.3V Ultrasonic Distance Sensor (cots/ultrasonic_us100.FCStd)
 """
 
@@ -69,6 +69,24 @@ def build_mg90s():
     print(f"✔ Generated MG90S Micro Servo -> {fcstd_path}")
 
 
+def _hide_origin(part_obj):
+    if hasattr(part_obj, "Origin") and part_obj.Origin is not None:
+        part_obj.Origin.Visibility = False
+        for o in part_obj.Origin.OutList:
+            if hasattr(o, "Visibility"):
+                o.Visibility = False
+
+
+def _add_colored_feat(doc, part_obj, name, label, shape, color):
+    obj = doc.addObject("Part::Feature", name)
+    obj.Label = label
+    obj.Shape = shape
+    if hasattr(obj, "ViewObject") and obj.ViewObject is not None:
+        obj.ViewObject.ShapeColor = color
+    part_obj.addObject(obj)
+    return obj
+
+
 # -----------------------------------------------------------------------------
 # 2. Raspberry Pi Camera Module 3 (25.0 x 24.0 x 11.5 mm)
 # -----------------------------------------------------------------------------
@@ -83,25 +101,31 @@ def build_rpi_camera_v3():
 
     # PCB: 25.0 x 24.0 x 1.2 mm (X in [-12.5, 12.5], Y in [-12.0, 12.0], Z in [0, 1.2])
     pcb = Part.makeBox(25.0, 24.0, 1.2, App.Vector(-12.5, -12.0, 0.0))
-    # 4x M2 mounting holes (Pattern: 21.0 x 12.5 mm -> X = ±10.5 mm, Y = ±6.25 mm)
     for hx in [-10.5, 10.5]:
         for hy in [-6.25, 6.25]:
             hole = Part.makeCylinder(1.1, 3.0, App.Vector(hx, hy, -1.0), App.Vector(0, 0, 1))
             pcb = pcb.cut(hole)
+    pcb = pcb.removeSplitter()
 
-    # Sony IMX708 Optical Sensor Module (11.5 x 11.5 x 6.5 mm on +Z face)
+    # Sony IMX708 Optical Sensor Module (11.5 x 11.5 x 6.5 mm on +Z face) + Lens Barrel (Ø8.5 x 3.2 mm)
     sensor_box = Part.makeBox(11.5, 11.5, 6.5, App.Vector(-5.75, -5.75, 1.2))
-    # Lens Barrel (dia 8.5 mm, height 3.5 mm on top of sensor box)
-    lens = Part.makeCylinder(4.25, 3.5, App.Vector(0.0, 0.0, 7.7), App.Vector(0, 0, 1))
+    lens_barrel = Part.makeCylinder(4.25, 3.2, App.Vector(0.0, 0.0, 7.7), App.Vector(0, 0, 1))
+    cam_mod = sensor_box.fuse(lens_barrel).removeSplitter()
 
-    # FFC Cable Connector (18.0 x 3.5 x 1.5 mm on -Y edge)
+    # Multi-coated optical lens glass element recessed slightly on front face (Z in [10.9, 11.2])
+    lens_glass = Part.makeCylinder(2.60, 0.30, App.Vector(0.0, 0.0, 10.9), App.Vector(0, 0, 1))
+
+    # FFC CSI Cable Connector (18.0 x 3.5 x 1.5 mm on -Y edge)
     ffc_conn = Part.makeBox(18.0, 3.5, 1.5, App.Vector(-9.0, -12.0, 1.2))
 
-    cam_solid = pcb.fuse(sensor_box).fuse(lens).fuse(ffc_conn)
+    part = doc.addObject("App::Part", "RPi_Camera_v3")
+    part.Label = "Raspberry Pi Camera Module 3 (COTS)"
+    _hide_origin(part)
+    _add_colored_feat(doc, part, "Cam_PCB", "RPi Camera v3 FR4 PCB (Green)", pcb, (0.06, 0.44, 0.18))
+    _add_colored_feat(doc, part, "Cam_Module", "Sony IMX708 Module & Lens Barrel (Black)", cam_mod, (0.10, 0.10, 0.12))
+    _add_colored_feat(doc, part, "Cam_Lens_Glass", "Optical Lens Element (Coated Glass)", lens_glass, (0.06, 0.10, 0.24))
+    _add_colored_feat(doc, part, "Cam_FFC_Connector", "CSI FFC Ribbon Connector (Cream)", ffc_conn, (0.90, 0.88, 0.82))
 
-    obj = doc.addObject("Part::Feature", "RPi_Camera_v3")
-    obj.Label = "Raspberry Pi Camera Module 3 (COTS)"
-    obj.Shape = cam_solid
     doc.recompute()
     doc.saveAs(fcstd_path)
     App.closeDocument(doc_name)
@@ -318,10 +342,10 @@ def build_mz996_disc():
 
 
 # -----------------------------------------------------------------------------
-# 8. Heavy-Duty M3 Metal Uniball Pushrod (L = 54.00 mm, Ø5.5 mm sleeve, Ø9 mm eyes)
+# 8. Heavy-Duty M3 Metal Uniball Pushrod (L = 50.00 mm, Ø5.5 mm sleeve, Ø9 mm eyes)
 #    Ball centers at (0, 0, 0) and (L_ROD, 0, 0); eye axis along Y (width Y in [-3.0, +3.0])
 # -----------------------------------------------------------------------------
-def build_pushrod_m3_heavy_duty(l_rod=54.00):
+def build_pushrod_m3_heavy_duty(l_rod=50.00):
     doc_name = "pushrod_m3_heavy_duty"
     try:
         App.closeDocument(doc_name)
@@ -381,24 +405,35 @@ def build_ultrasonic_us100():
     for hx in (-20.5, +20.5):
         for hy in (-8.0, +8.0):
             pcb = pcb.cut(Part.makeCylinder(0.90, 3.0, App.Vector(hx, hy, -0.5), App.Vector(0, 0, 1)))
+    pcb = pcb.removeSplitter()
 
-    # Twin Ø16.0 x 12.0 mm ultrasonic transducers (26.0 mm center-to-center pitch)
-    tx_l = Part.makeCylinder(8.00, 12.0, App.Vector(-13.0, 0.0, 1.6), App.Vector(0, 0, 1))
-    tx_r = Part.makeCylinder(8.00, 12.0, App.Vector(+13.0, 0.0, 1.6), App.Vector(0, 0, 1))
-    # Central crystal oscillator can (between transducers)
+    # Twin Ø16.0 x 11.7 mm brushed aluminum ultrasonic transducer cans + dark metallic acoustic mesh faces
+    tx_l = Part.makeCylinder(8.00, 11.7, App.Vector(-13.0, 0.0, 1.6), App.Vector(0, 0, 1))
+    tx_r = Part.makeCylinder(8.00, 11.7, App.Vector(+13.0, 0.0, 1.6), App.Vector(0, 0, 1))
+    transducers = Part.makeCompound([tx_l, tx_r])
+
+    mesh_l = Part.makeCylinder(6.60, 0.30, App.Vector(-13.0, 0.0, 13.3), App.Vector(0, 0, 1))
+    mesh_r = Part.makeCylinder(6.60, 0.30, App.Vector(+13.0, 0.0, 13.3), App.Vector(0, 0, 1))
+    meshes = Part.makeCompound([mesh_l, mesh_r])
+
+    # Central silver crystal oscillator can (between transducers)
     xtal = Part.makeBox(10.0, 4.0, 3.5, App.Vector(-5.0, 4.5, 1.6))
-    # Rear 4-pin header block on -Z face (compact right-angle or straight)
+    # Rear 4-pin header block on -Z face
     hdr = Part.makeBox(10.5, 2.6, 3.0, App.Vector(-5.25, -9.2, -3.0))
 
-    solid = pcb.fuse(tx_l).fuse(tx_r).fuse(xtal).fuse(hdr).removeSplitter()
+    part = doc.addObject("App::Part", "Ultrasonic_US100")
+    part.Label = "US-100 / HC-SR04P 3.3V Ultrasonic Distance Sensor (COTS)"
+    _hide_origin(part)
+    _add_colored_feat(doc, part, "US100_PCB", "US-100 FR4 PCB (Blue)", pcb, (0.06, 0.38, 0.78))
+    _add_colored_feat(doc, part, "US100_Transducers", "Twin Ø16 mm Aluminum Transducers (Silver)", transducers, (0.82, 0.84, 0.87))
+    _add_colored_feat(doc, part, "US100_Mesh", "Acoustic Transducer Grilles (Dark Steel)", meshes, (0.24, 0.26, 0.30))
+    _add_colored_feat(doc, part, "US100_Crystal", "Metal Crystal Oscillator Can (Silver)", xtal, (0.84, 0.86, 0.88))
+    _add_colored_feat(doc, part, "US100_Header", "Rear 4-Pin Header Shroud (Black)", hdr, (0.10, 0.10, 0.12))
 
-    obj = doc.addObject("Part::Feature", "Ultrasonic_US100")
-    obj.Label = "US-100 / HC-SR04P 3.3V Ultrasonic Distance Sensor (COTS)"
-    obj.Shape = solid
     doc.recompute()
     doc.saveAs(fcstd_path)
     App.closeDocument(doc_name)
-    print(f"✔ Generated US-100 Ultrasonic Sensor (Valid={solid.isValid()}) -> {fcstd_path}")
+    print(f"✔ Generated US-100 Ultrasonic Sensor -> {fcstd_path}")
 
 
 if __name__ in ("__main__", "generate_head_cots"):
@@ -409,7 +444,7 @@ if __name__ in ("__main__", "generate_head_cots"):
     build_mz996()
     build_mz996_horn(r_horn=20.0)
     build_mz996_disc()
-    build_pushrod_m3_heavy_duty(l_rod=65.00)
+    build_pushrod_m3_heavy_duty(l_rod=50.00)
     build_ultrasonic_us100()
     if __name__ == "__main__":
         sys.exit(0)

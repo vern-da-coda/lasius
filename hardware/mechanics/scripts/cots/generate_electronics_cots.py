@@ -59,17 +59,46 @@ cots_stl_dir = "/home/bjoern/Workspace/Hexapods/lasius/hardware/mechanics/export
 
 os.makedirs(cots_models_dir, exist_ok=True)
 
-# Visual colors
-COLOR_PCB_GREEN = (0.12, 0.45, 0.22)   # RPi 4 FR4
-COLOR_PCB_BLUE  = (0.04, 0.38, 0.88)   # Adafruit Blue (PCA9685, ADS1115)
-COLOR_PCB_PURPLE= (0.50, 0.15, 0.70)   # SparkFun / Adafruit Purple (TCA9548A)
-COLOR_PCB_RED   = (0.85, 0.15, 0.15)   # SparkFun Red (VL53L5CX)
-COLOR_PCB_BLACK = (0.09, 0.10, 0.13)   # Adafruit Matte Black (BNO085 STEMMA QT)
-COLOR_IC_BLACK  = (0.15, 0.15, 0.15)   # Epoxy IC packaging
-COLOR_JST_WHITE = (0.90, 0.88, 0.82)   # JST-SH STEMMA QT connector housing
-COLOR_METAL     = (0.75, 0.75, 0.78)   # USB / Ethernet metal shielding
-COLOR_USB3_BLUE = (0.05, 0.35, 0.85)   # USB 3.0 insert
-COLOR_TERM_BLUE = (0.10, 0.40, 0.80)   # Screw terminal block
+# Visual colors (Authentic Real-World PCB Solder Masks & Component Finishes)
+COLOR_PCB_GREEN     = (0.06, 0.44, 0.18)   # Raspberry Pi 4 Emerald Green FR4
+COLOR_PCB_BLUE      = (0.06, 0.32, 0.78)   # PCA9685 Royal Blue FR4
+COLOR_PCB_SKY_BLUE  = (0.08, 0.44, 0.88)   # ADS1115 Cobalt/Sky Blue FR4
+COLOR_PCB_NAVY      = (0.05, 0.22, 0.56)   # 0.96" OLED Dark Navy FR4
+COLOR_PCB_PURPLE    = (0.42, 0.14, 0.68)   # TCA9548A Deep Violet/Purple FR4
+COLOR_PCB_RED       = (0.76, 0.10, 0.12)   # SparkFun VL53L5CX Crimson Red FR4
+COLOR_PCB_BLACK     = (0.07, 0.08, 0.10)   # Adafruit BNO085 Matte Black FR4
+COLOR_IC_BLACK      = (0.10, 0.10, 0.12)   # Epoxy IC packaging (Matte Black)
+COLOR_IC_SLATE      = (0.24, 0.25, 0.28)   # Contrast LGA IC on Matte Black PCB
+COLOR_JST_WHITE     = (0.92, 0.90, 0.84)   # JST-SH / JST-XH Cream-White housing
+COLOR_METAL         = (0.78, 0.80, 0.84)   # Brushed Nickel/Aluminum USB & Ethernet shielding
+COLOR_SILVER_BRIGHT = (0.84, 0.86, 0.88)   # Chrome/Silver BCM2711 IHS & cap tops
+COLOR_XTAL_GOLD     = (0.82, 0.80, 0.72)   # SMD Crystal metal can
+COLOR_OPTIC_LENS    = (0.06, 0.10, 0.26)   # Coated dark optical lens glass
+COLOR_USB3_BLUE     = (0.05, 0.35, 0.88)   # USB 3.0 signature blue insert
+COLOR_TERM_GREEN    = (0.08, 0.62, 0.24)   # Phoenix/KF301 bright green screw terminal
+COLOR_CAP_NAVY      = (0.08, 0.14, 0.28)   # Electrolytic capacitor dark navy sleeve
+COLOR_WIRE_RED      = (0.82, 0.12, 0.12)   # Red silicone positive wire
+COLOR_WIRE_BLACK    = (0.10, 0.10, 0.12)   # Black silicone ground wire
+COLOR_FERRITE_GREEN = (0.12, 0.64, 0.28)   # Hobbywing bright green toroidal ferrite ring
+COLOR_XT60_YELLOW   = (0.95, 0.80, 0.15)   # Amass Yellow XT60 housing
+
+
+def _hide_origin(part_obj):
+    if hasattr(part_obj, "Origin") and part_obj.Origin is not None:
+        part_obj.Origin.Visibility = False
+        for o in part_obj.Origin.OutList:
+            if hasattr(o, "Visibility"):
+                o.Visibility = False
+
+
+def _add_feat(doc, part_obj, name, label, shape, color):
+    obj = doc.addObject("Part::Feature", name)
+    obj.Label = label
+    obj.Shape = shape
+    if hasattr(obj, "ViewObject") and obj.ViewObject is not None:
+        obj.ViewObject.ShapeColor = color
+    part_obj.addObject(obj)
+    return obj
 
 
 def make_rounded_rect_solid(x_min, x_max, y_min, y_max, r_corner, z_min, z_max):
@@ -128,8 +157,9 @@ def build_rpi4():
             pcb = pcb.cut(hole)
     pcb = pcb.removeSplitter()
 
-    # 2. Ports & Components
+    # 2. Ports & Components (distinct realistic finishes!)
     soc = Part.makeBox(15.0, 15.0, 1.8, App.Vector(-12.5, -7.5, 1.4))
+    wifi_shield = Part.makeBox(13.0, 10.5, 1.6, App.Vector(-38.0, 8.0, 1.4))
     usb3 = Part.makeBox(17.0, 14.5, 16.0, App.Vector(27.0, -22.5, 1.4))
     usb2 = Part.makeBox(17.0, 14.5, 16.0, App.Vector(27.0, -5.5, 1.4))
     eth = Part.makeBox(21.5, 16.0, 14.0, App.Vector(23.5, 10.5, 1.4))
@@ -137,26 +167,30 @@ def build_rpi4():
     hdmi1 = Part.makeBox(7.5, 6.5, 3.0, App.Vector(-20.0, -28.0, 1.4))
     hdmi2 = Part.makeBox(7.5, 6.5, 3.0, App.Vector(-6.5, -28.0, 1.4))
     sd = Part.makeBox(14.0, 12.0, 1.2, App.Vector(-42.5, -6.0, -1.2))
+    metal_ports = Part.makeCompound([wifi_shield, usb3, usb2, eth, usbc, hdmi1, hdmi2, sd])
 
-    ports = soc.fuse(usb3).fuse(usb2).fuse(eth).fuse(usbc).fuse(hdmi1).fuse(hdmi2).fuse(sd).removeSplitter()
+    # Signature blue USB 3.0 dual tongues on +X face of USB3 stack (zero overlap -> protrude 0.25 mm inside bezel)
+    usb3_t1 = Part.makeBox(0.30, 11.5, 2.2, App.Vector(43.90, -21.0, 5.2))
+    usb3_t2 = Part.makeBox(0.30, 11.5, 2.2, App.Vector(43.90, -21.0, 12.2))
+    usb3_inserts = Part.makeCompound([usb3_t1, usb3_t2])
+
+    # Matte-black onboard ICs & jacks (LPDDR4 RAM, 3.5 mm AV jack [6.5 mm wide along X, 13.0 mm deep along Y], CSI/DSI)
+    ram_ic = Part.makeBox(11.0, 9.0, 1.2, App.Vector(5.5, -4.5, 1.4))
+    av_jack = Part.makeBox(6.5, 13.0, 5.8, App.Vector(7.5, -28.0, 1.4))
+    csi_conn = Part.makeBox(2.8, 22.0, 5.2, App.Vector(3.0, -16.0, 1.4))
+    dsi_conn = Part.makeBox(2.8, 22.0, 5.2, App.Vector(-39.5, -11.0, 1.4))
+    black_ics = Part.makeCompound([ram_ic, av_jack, csi_conn, dsi_conn])
 
     # Create Assembly Part
     part = doc.addObject("App::Part", "Raspberry_Pi_4")
     part.Label = "Raspberry Pi 4 Model B (COTS)"
+    _hide_origin(part)
 
-    obj_pcb = doc.addObject("Part::Feature", "RPi4_PCB")
-    obj_pcb.Label = "Raspberry Pi 4 PCB Substrate (Green)"
-    obj_pcb.Shape = pcb
-    if hasattr(obj_pcb, "ViewObject") and obj_pcb.ViewObject:
-        obj_pcb.ViewObject.ShapeColor = COLOR_PCB_GREEN
-    part.addObject(obj_pcb)
-
-    obj_ports = doc.addObject("Part::Feature", "RPi4_Components")
-    obj_ports.Label = "Ports & SoC Components"
-    obj_ports.Shape = ports
-    if hasattr(obj_ports, "ViewObject") and obj_ports.ViewObject:
-        obj_ports.ViewObject.ShapeColor = COLOR_METAL
-    part.addObject(obj_ports)
+    _add_feat(doc, part, "RPi4_PCB", "Raspberry Pi 4 PCB Substrate (Emerald Green)", pcb, COLOR_PCB_GREEN)
+    _add_feat(doc, part, "RPi4_SoC_IHS", "BCM2711 SoC Metal Heatspreader (Chrome)", soc, COLOR_SILVER_BRIGHT)
+    _add_feat(doc, part, "RPi4_Components", "USB / Ethernet / HDMI / WiFi Metal Shields (Silver)", metal_ports, COLOR_METAL)
+    _add_feat(doc, part, "RPi4_USB3_Blue", "USB 3.0 Blue Port Inserts", usb3_inserts, COLOR_USB3_BLUE)
+    _add_feat(doc, part, "RPi4_ICs_Black", "LPDDR4 RAM, 3.5mm AV & CSI/DSI Connectors (Black)", black_ics, COLOR_IC_BLACK)
 
     # 3. 40-Pin GPIO Header via App::Link to `header_pin_2x20.FCStd`
     doc_hdr = App.openDocument(f"{cots_models_dir}/header_pin_2x20.FCStd")
@@ -194,31 +228,28 @@ def build_pca9685():
             pcb = pcb.cut(hole)
     pcb = pcb.removeSplitter()
 
-    # 2. Onboard Components: IC, Power Cap, Terminal Block
+    # 2. Onboard Components: IC (Black), Electrolytic Cap (Navy + Aluminum Top), Green Phoenix Terminal + Silver Screws
     ic = Part.makeBox(9.7, 4.4, 1.1, App.Vector(-4.85, -2.2, 1.6))
-    cap = Part.makeCylinder(4.0, 12.5, App.Vector(-21.0, -7.5, 1.6), App.Vector(0, 0, 1))
+    cap_body = Part.makeCylinder(4.0, 11.9, App.Vector(-21.0, -7.5, 1.6), App.Vector(0, 0, 1))
+    cap_top = Part.makeCylinder(3.85, 0.6, App.Vector(-21.0, -7.5, 13.5), App.Vector(0, 0, 1))
     term_body = Part.makeBox(10.0, 8.0, 10.0, App.Vector(-14.0, -12.5, 1.6))
     term_cav1 = Part.makeBox(3.0, 4.0, 4.0, App.Vector(-13.0, -13.0, 3.5))
     term_cav2 = Part.makeBox(3.0, 4.0, 4.0, App.Vector(-8.0, -13.0, 3.5))
-    term = term_body.cut(term_cav1).cut(term_cav2)
-    comps = ic.fuse(cap).fuse(term).removeSplitter()
+    term = term_body.cut(term_cav1).cut(term_cav2).removeSplitter()
+    scr1 = Part.makeCylinder(1.4, 0.6, App.Vector(-11.5, -8.5, 11.4), App.Vector(0, 0, 1))
+    scr2 = Part.makeCylinder(1.4, 0.6, App.Vector(-6.5, -8.5, 11.4), App.Vector(0, 0, 1))
+    term_screws = Part.makeCompound([scr1, scr2])
 
     part = doc.addObject("App::Part", "PCA9685_Board")
     part.Label = "PCA9685 16-Channel PWM Servo Controller (COTS)"
+    _hide_origin(part)
 
-    obj_pcb = doc.addObject("Part::Feature", "PCA9685_PCB")
-    obj_pcb.Label = "PCA9685 PCB Substrate (Blue)"
-    obj_pcb.Shape = pcb
-    if hasattr(obj_pcb, "ViewObject") and obj_pcb.ViewObject:
-        obj_pcb.ViewObject.ShapeColor = COLOR_PCB_BLUE
-    part.addObject(obj_pcb)
-
-    obj_comps = doc.addObject("Part::Feature", "PCA9685_Components")
-    obj_comps.Label = "IC, Capacitor & Screw Terminal Block"
-    obj_comps.Shape = comps
-    if hasattr(obj_comps, "ViewObject") and obj_comps.ViewObject:
-        obj_comps.ViewObject.ShapeColor = COLOR_IC_BLACK
-    part.addObject(obj_comps)
+    _add_feat(doc, part, "PCA9685_PCB", "PCA9685 PCB Substrate (Royal Blue)", pcb, COLOR_PCB_BLUE)
+    _add_feat(doc, part, "PCA9685_IC", "PCA9685 TSSOP-28 PWM Driver IC (Black)", ic, COLOR_IC_BLACK)
+    _add_feat(doc, part, "PCA9685_Cap_Body", "1000 uF Power Capacitor Sleeve (Navy)", cap_body, COLOR_CAP_NAVY)
+    _add_feat(doc, part, "PCA9685_Cap_Top", "Power Capacitor Aluminum Top (Silver)", cap_top, COLOR_SILVER_BRIGHT)
+    _add_feat(doc, part, "PCA9685_Terminal", "2-Pin V+ Screw Terminal Block (Green)", term, COLOR_TERM_GREEN)
+    _add_feat(doc, part, "PCA9685_Term_Screws", "Terminal Clamping Screws (Zinc Silver)", term_screws, COLOR_METAL)
 
     # 3. 16x 3-Pin Right-Angle Servo Header via App::Link to `header_pin_3x16_ra.FCStd`
     doc_ra = App.openDocument(f"{cots_models_dir}/header_pin_3x16_ra.FCStd")
@@ -339,28 +370,19 @@ def build_vl53l5cx():
             pcb = pcb.cut(hole)
     pcb = pcb.removeSplitter()
 
-    # 2. Optical Sensor Package & Dual Lenses
+    # 2. Optical Sensor Package & Coated Dual Lenses
     sensor = Part.makeBox(6.4, 3.0, 1.2, App.Vector(-3.2, -1.5, 1.6))
     lens1 = Part.makeCylinder(0.55, 0.4, App.Vector(-1.5, 0.0, 2.8), App.Vector(0, 0, 1))
     lens2 = Part.makeCylinder(0.55, 0.4, App.Vector(1.5, 0.0, 2.8), App.Vector(0, 0, 1))
-    optics = sensor.fuse(lens1).fuse(lens2).removeSplitter()
+    lenses = Part.makeCompound([lens1, lens2])
 
     part = doc.addObject("App::Part", "VL53L5CX_Board")
     part.Label = "VL53L5CX 9-Zone ToF Terrain Distance Sensor (COTS)"
+    _hide_origin(part)
 
-    obj_pcb = doc.addObject("Part::Feature", "VL53L5CX_PCB")
-    obj_pcb.Label = "VL53L5CX PCB Substrate (Red)"
-    obj_pcb.Shape = pcb
-    if hasattr(obj_pcb, "ViewObject") and obj_pcb.ViewObject:
-        obj_pcb.ViewObject.ShapeColor = COLOR_PCB_RED
-    part.addObject(obj_pcb)
-
-    obj_opt = doc.addObject("Part::Feature", "Optical_Package")
-    obj_opt.Label = "VL53L5CX Optical Sensor & Lenses"
-    obj_opt.Shape = optics
-    if hasattr(obj_opt, "ViewObject") and obj_opt.ViewObject:
-        obj_opt.ViewObject.ShapeColor = COLOR_IC_BLACK
-    part.addObject(obj_opt)
+    _add_feat(doc, part, "VL53L5CX_PCB", "VL53L5CX PCB Substrate (Crimson Red)", pcb, COLOR_PCB_RED)
+    _add_feat(doc, part, "Optical_Package", "VL53L5CX Optical Sensor Housing (Dark Brown/Black)", sensor, (0.14, 0.11, 0.10))
+    _add_feat(doc, part, "Optical_Lenses", "Dual ToF Emitter/SPAD Optical Lenses (Indigo Glass)", lenses, COLOR_OPTIC_LENS)
 
     # 3. 6-Pin 90° Right-Angle Header via App::Link to `header_pin_1x6_ra.FCStd`
     doc_ra = App.openDocument(f"{cots_models_dir}/header_pin_1x6_ra.FCStd")
@@ -392,22 +414,23 @@ def build_battery_lipo_2s():
     fcstd_path = f"{cots_models_dir}/battery_lipo_2s.FCStd"
     doc.saveAs(fcstd_path)
 
-    # Ovonic 2S 2200mAh: 72.0 x 33.0 x 18.0 mm Softcase
+    # Ovonic 2S 2200mAh: 72.0 x 33.0 x 18.0 mm Softcase + Red/Black Silicone Leads + Amass Yellow XT60 + White JST-XH
     pack = make_rounded_rect_solid(-36.0, 36.0, -16.5, 16.5, 3.5, 0.0, 18.0)
     collar = Part.makeBox(4.0, 12.0, 8.0, App.Vector(-40.0, -6.0, 5.0))
-    # Flexible silicone leads folded compactly into central distribution bay (X in [-54.0, -36.0])
     cable_pos = Part.makeCylinder(1.75, 8.0, App.Vector(-40.0, -2.0, 9.0), App.Vector(-1, -0.4, 0))
     cable_neg = Part.makeCylinder(1.75, 8.0, App.Vector(-40.0, -6.0, 9.0), App.Vector(-1, -0.4, 0))
     xt60 = Part.makeBox(15.5, 16.0, 8.0, App.Vector(-55.5, -16.0, 5.0))
     jst_xh = Part.makeBox(5.5, 9.8, 6.0, App.Vector(-45.5, 5.0, 6.0))
 
-    bat_solid = pack.fuse(collar).fuse(cable_pos).fuse(cable_neg).fuse(xt60).fuse(jst_xh).removeSplitter()
-
-    obj = doc.addObject("Part::Feature", "Battery_LiPo_2S")
-    obj.Label = "2S 7.4V LiPo Battery Pack (COTS)"
-    obj.Shape = bat_solid
-    if hasattr(obj, "ViewObject") and obj.ViewObject:
-        obj.ViewObject.ShapeColor = (0.85, 0.65, 0.10)  # Gold/Yellow wrap
+    part = doc.addObject("App::Part", "Battery_LiPo_2S")
+    part.Label = "2S 7.4V LiPo Battery Pack (COTS)"
+    _hide_origin(part)
+    _add_feat(doc, part, "LiPo_Pack", "2S LiPo Softcase Pack (Gold/Amber Wrap)", pack, (0.85, 0.65, 0.10))
+    _add_feat(doc, part, "LiPo_Collar", "Strain-Relief Cable Boot (Black)", collar, COLOR_IC_BLACK)
+    _add_feat(doc, part, "LiPo_Lead_Pos", "12AWG Positive Lead (Red Silicone)", cable_pos, COLOR_WIRE_RED)
+    _add_feat(doc, part, "LiPo_Lead_Neg", "12AWG Negative Lead (Black Silicone)", cable_neg, COLOR_WIRE_BLACK)
+    _add_feat(doc, part, "LiPo_XT60", "Amass XT60 Plug (Yellow)", xt60, COLOR_XT60_YELLOW)
+    _add_feat(doc, part, "LiPo_JST_XH", "2S Balance Plug JST-XH (White)", jst_xh, COLOR_JST_WHITE)
 
     doc.recompute()
     doc.save()
@@ -428,31 +451,24 @@ def build_ubec_3a():
     fcstd_path = f"{cots_models_dir}/ubec_3a.FCStd"
     doc.saveAs(fcstd_path)
 
-    # 1. Main PCB Substrate: 34.0 x 17.08 x 1.60 mm
     pcb = make_rounded_rect_solid(-17.0, 17.0, -8.54, 8.54, 1.2, 0.0, 1.6)
-
-    # 2. Onboard Power Inductor & Capacitors (height up to 6.35 mm)
     inductor = Part.makeCylinder(4.2, 4.75, App.Vector(-4.0, 0.0, 1.6), App.Vector(0, 0, 1))
     cap1 = Part.makeCylinder(2.8, 4.75, App.Vector(5.5, -3.5, 1.6), App.Vector(0, 0, 1))
-
-    # 3. 3-Pin Jumper Header + Blue Shunt at +X end (height 10.0 mm)
     jumper_block = Part.makeBox(4.5, 7.5, 8.4, App.Vector(11.5, -3.75, 1.6))
-
-    # 4. Input Leads (-X side, 1.2 mm silicone, length 12 mm)
     w_in1 = Part.makeCylinder(0.8, 12.0, App.Vector(-17.0, 3.0, 0.8), App.Vector(-1, 0, 0))
     w_in2 = Part.makeCylinder(0.8, 12.0, App.Vector(-17.0, -3.0, 0.8), App.Vector(-1, 0, 0))
-
-    # 5. Output Leads (+X side, 1.0 mm silicone, length 6 mm inside power bay)
     w_out1 = Part.makeCylinder(0.7, 6.0, App.Vector(17.0, 5.0, 0.8), App.Vector(1, 0, 0))
     w_out2 = Part.makeCylinder(0.7, 6.0, App.Vector(17.0, -5.0, 0.8), App.Vector(1, 0, 0))
 
-    ubec_solid = pcb.fuse(inductor).fuse(cap1).fuse(jumper_block).fuse(w_in1).fuse(w_in2).fuse(w_out1).fuse(w_out2).removeSplitter()
-
-    obj = doc.addObject("Part::Feature", "UBEC_3A")
-    obj.Label = "3A-6S UBEC 5V/6V Step-Down (COTS)"
-    obj.Shape = ubec_solid
-    if hasattr(obj, "ViewObject") and obj.ViewObject:
-        obj.ViewObject.ShapeColor = (0.12, 0.58, 0.32)  # Green PCB
+    part = doc.addObject("App::Part", "UBEC_3A")
+    part.Label = "3A-6S UBEC 5V/6V Step-Down (COTS)"
+    _hide_origin(part)
+    _add_feat(doc, part, "UBEC_PCB", "UBEC FR4 PCB (Bright Green)", pcb, (0.10, 0.54, 0.24))
+    _add_feat(doc, part, "UBEC_Inductor", "Power Drum Inductor (Ferrite Charcoal)", inductor, (0.18, 0.19, 0.21))
+    _add_feat(doc, part, "UBEC_Cap", "Filter Capacitor (Dark Navy)", cap1, COLOR_CAP_NAVY)
+    _add_feat(doc, part, "UBEC_Jumper", "5V/6V Voltage Jumper Block (Blue)", jumper_block, COLOR_USB3_BLUE)
+    _add_feat(doc, part, "UBEC_Wires_Pos", "Positive Power Leads (Red Silicone)", Part.makeCompound([w_in1, w_out1]), COLOR_WIRE_RED)
+    _add_feat(doc, part, "UBEC_Wires_Neg", "Ground Power Leads (Black Silicone)", Part.makeCompound([w_in2, w_out2]), COLOR_WIRE_BLACK)
 
     doc.recompute()
     doc.save()
@@ -537,17 +553,13 @@ def build_ubec_hobbywing_10a():
     ferrite_in = Part.makeCylinder(2.8, 6.0, App.Vector(29.0, 0.0, 5.1), App.Vector(0, 0, 1))
     ferrite = ferrite_out.cut(ferrite_in)
 
-    ubec_solid = (
-        casing.fuse(w_in_p).fuse(w_in_n).fuse(sw_plug)
-        .fuse(w_out_p).fuse(w_out_n).fuse(ferrite)
-        .removeSplitter()
-    )
-
-    obj = doc.addObject("Part::Feature", "UBEC_Hobbywing_10A")
-    obj.Label = "Hobbywing BEC 10A V2-Car UBEC 6.0V (HW30603003, COTS)"
-    obj.Shape = ubec_solid
-    if hasattr(obj, "ViewObject") and obj.ViewObject:
-        obj.ViewObject.ShapeColor = (0.10, 0.11, 0.14)  # Matte Black Anodized Aluminum
+    part = doc.addObject("App::Part", "UBEC_Hobbywing_10A")
+    part.Label = "Hobbywing BEC 10A V2-Car UBEC 6.0V (HW30603003, COTS)"
+    _hide_origin(part)
+    _add_feat(doc, part, "UBEC_HW_Casing", "CNC Anodized Aluminum Heatsink Casing (Matte Black)", casing.fuse(sw_plug).removeSplitter(), (0.10, 0.11, 0.14))
+    _add_feat(doc, part, "UBEC_HW_Ferrite", "Toroidal EMI Ferrite Core (Hobbywing Green)", ferrite.removeSplitter(), COLOR_FERRITE_GREEN)
+    _add_feat(doc, part, "UBEC_HW_Wires_Pos", "Positive Silicone Leads (Red)", Part.makeCompound([w_in_p, w_out_p]), COLOR_WIRE_RED)
+    _add_feat(doc, part, "UBEC_HW_Wires_Neg", "Negative Silicone Leads (Black)", Part.makeCompound([w_in_n, w_out_n]), COLOR_WIRE_BLACK)
 
     doc.recompute()
     doc.save()
@@ -665,20 +677,10 @@ def build_ads1115():
 
     part = doc.addObject("App::Part", "ADS1115_Board")
     part.Label = "ADS1115 16-Bit 4-Channel ADC (COTS)"
+    _hide_origin(part)
 
-    obj_pcb = doc.addObject("Part::Feature", "ADS1115_PCB")
-    obj_pcb.Label = "ADS1115 PCB Substrate (Blue)"
-    obj_pcb.Shape = pcb
-    if hasattr(obj_pcb, "ViewObject") and obj_pcb.ViewObject:
-        obj_pcb.ViewObject.ShapeColor = COLOR_PCB_BLUE
-    part.addObject(obj_pcb)
-
-    obj_ic = doc.addObject("Part::Feature", "ADS1115_IC")
-    obj_ic.Label = "ADS1115 MSOP-10 ADC IC"
-    obj_ic.Shape = ic
-    if hasattr(obj_ic, "ViewObject") and obj_ic.ViewObject:
-        obj_ic.ViewObject.ShapeColor = COLOR_IC_BLACK
-    part.addObject(obj_ic)
+    _add_feat(doc, part, "ADS1115_PCB", "ADS1115 PCB Substrate (Cobalt Blue)", pcb, COLOR_PCB_SKY_BLUE)
+    _add_feat(doc, part, "ADS1115_IC", "ADS1115 MSOP-10 ADC IC (Black)", ic, COLOR_IC_BLACK)
 
     # 2. 10-Pin Header via App::Link to `header_pin_1x10.FCStd`
     doc_hdr = App.openDocument(f"{cots_models_dir}/header_pin_1x10.FCStd")
@@ -723,11 +725,11 @@ def build_bno085():
         pcb = pcb.cut(pad_hole)
     pcb = pcb.removeSplitter()
 
-    # 2. Onboard Hillcrest/CEVA BNO085 28-Pin LGA IC (5.2 x 3.8 x 1.0 mm) + 32.768 kHz Crystal + LDO
+    # 2. Onboard Hillcrest/CEVA BNO085 28-Pin LGA IC + LDO (Slate Contrast) & 32.768 kHz Metal Crystal Can (Silver-Gold)
     ic_bno = Part.makeBox(5.20, 3.80, 1.00, App.Vector(-2.60, -1.90, 1.60))
     xtal = Part.makeBox(3.20, 1.50, 0.80, App.Vector(-1.60, 3.00, 1.60))
     ldo = Part.makeBox(2.90, 1.60, 1.10, App.Vector(-6.20, -4.50, 1.60))
-    ic_solid = ic_bno.fuse(xtal).fuse(ldo).removeSplitter()
+    ic_solid = Part.makeCompound([ic_bno, ldo])
 
     # 3. Dual Opposing 4-Pin JST-SH 1.0 mm STEMMA QT / Qwiic Sockets on ±X edges
     #    Each housing: 4.30 mm deep (X) x 6.00 mm wide (Y) x 2.95 mm high (Z = 1.60..4.55 mm -> 4.55 mm total)
@@ -742,27 +744,12 @@ def build_bno085():
 
     part = doc.addObject("App::Part", "BNO085_Board")
     part.Label = "Adafruit BNO085 9-DOF Orientation IMU (PID 4754, COTS)"
+    _hide_origin(part)
 
-    obj_pcb = doc.addObject("Part::Feature", "BNO085_PCB")
-    obj_pcb.Label = "BNO085 PCB Substrate (Matte Black)"
-    obj_pcb.Shape = pcb
-    if hasattr(obj_pcb, "ViewObject") and obj_pcb.ViewObject:
-        obj_pcb.ViewObject.ShapeColor = COLOR_PCB_BLACK
-    part.addObject(obj_pcb)
-
-    obj_ic = doc.addObject("Part::Feature", "BNO085_IC")
-    obj_ic.Label = "BNO085 28-Pin LGA IMU & Crystal"
-    obj_ic.Shape = ic_solid
-    if hasattr(obj_ic, "ViewObject") and obj_ic.ViewObject:
-        obj_ic.ViewObject.ShapeColor = COLOR_IC_BLACK
-    part.addObject(obj_ic)
-
-    obj_jst = doc.addObject("Part::Feature", "STEMMA_QT_Sockets")
-    obj_jst.Label = "Dual 4-Pin JST-SH STEMMA QT Connectors"
-    obj_jst.Shape = jst_solid
-    if hasattr(obj_jst, "ViewObject") and obj_jst.ViewObject:
-        obj_jst.ViewObject.ShapeColor = COLOR_JST_WHITE
-    part.addObject(obj_jst)
+    _add_feat(doc, part, "BNO085_PCB", "BNO085 PCB Substrate (Adafruit Matte Black)", pcb, COLOR_PCB_BLACK)
+    _add_feat(doc, part, "BNO085_IC", "BNO085 28-Pin LGA IMU & LDO (Slate Grey)", ic_solid, COLOR_IC_SLATE)
+    _add_feat(doc, part, "BNO085_Crystal", "32.768 kHz SMD Metal Crystal (Silver-Gold)", xtal, COLOR_XTAL_GOLD)
+    _add_feat(doc, part, "STEMMA_QT_Sockets", "Dual 4-Pin JST-SH STEMMA QT Connectors (Cream)", jst_solid, COLOR_JST_WHITE)
 
     # 4. 6-Pin 90° Right-Angle Header on Primary Signal Row (Y = +8.89 mm, pins extending +Y)
     #    via App::Link to `header_pin_1x6_ra.FCStd` (Z = 1.60 mm -> pins at Z = 2.85 mm, solder tails down to Z = -1.40 mm)
@@ -1196,12 +1183,13 @@ def build_oled_096_i2c():
             pcb = pcb.cut(Part.makeCylinder(1.10, 4.0, App.Vector(hx, hy, -1.0), App.Vector(0, 0, 1)))
     pcb = pcb.removeSplitter()
 
-    # 2. Black OLED Glass Panel (19.20 mm tall along X [-10.80..+8.40], 26.70 mm wide along Y, Z = 1.20..2.70 mm)
-    glass = make_rounded_rect_solid(-10.80, 8.40, -13.35, 13.35, 0.60, 1.20, 2.70).removeSplitter()
+    # 2. Black OLED Glass Panel (19.20 mm tall along X [-9.65..+9.55], 26.70 mm wide along Y, Z = 1.20..2.70 mm)
+    #    Centered cleanly between ±11.50 mm M2 corner holes (+1.85 mm margin -> clears Ø3.50 mm M2 button heads!)
+    glass = make_rounded_rect_solid(-9.65, 9.55, -13.35, 13.35, 0.60, 1.20, 2.70).removeSplitter()
 
     # 3. Dual-Zone Active Display Emissive Bands (Yellow top y=0..15 + Ice-Blue main y=16..63)
-    band_yellow = Part.makeBox(2.80, 21.80, 0.06, App.Vector(4.40, -10.90, 2.70))
-    band_blue = Part.makeBox(10.20, 21.80, 0.06, App.Vector(-6.60, -10.90, 2.70))
+    band_yellow = Part.makeBox(2.80, 21.80, 0.06, App.Vector(5.55, -10.90, 2.70))
+    band_blue = Part.makeBox(10.20, 21.80, 0.06, App.Vector(-5.45, -10.90, 2.70))
 
     # 4. Rear-Side 4-Pin Low-Profile Right-Angle Header Block (Z in [-2.60, 0.00], X in [+9.6, +12.4])
     hdr_blk = Part.makeBox(2.60, 10.20, 2.50, App.Vector(9.80, -5.10, -2.50))
@@ -1224,7 +1212,7 @@ def build_oled_096_i2c():
         part.addObject(f)
         return f
 
-    add_feat("OLED_PCB", "0.96\" OLED PCB (27.3 x 27.0 mm, Blue)", pcb, COLOR_PCB_BLUE)
+    add_feat("OLED_PCB", "0.96\" OLED PCB (27.3 x 27.0 mm, Dark Navy)", pcb, COLOR_PCB_NAVY)
     add_feat("OLED_Glass", "OLED Glass Panel (19.2 x 26.7 mm)", glass, (0.05, 0.06, 0.08))
     add_feat("OLED_Zone_Yellow", "Active OLED Zone Yellow (y=0..15)", band_yellow, (0.96, 0.80, 0.10))
     add_feat("OLED_Zone_Blue", "Active OLED Zone Ice-Blue (y=16..63)", band_blue, (0.14, 0.72, 0.98))
@@ -1316,6 +1304,186 @@ def build_led_3mm():
     print(f"✔ Generated Ø3 mm T1 Status LED -> {fcstd_path}")
 
 
+def build_screw_m3_countersunk(length, file_stem, obj_name):
+    """DIN 7991 M3 Countersunk Hex-Socket Screw (dk=5.90, k=1.67, d=2.96, 2.0 mm hex socket).
+    Head top sits at Z = 0.00; shank extends along -Z to Z = -length.
+    Seats cleanly in Ø4.20 mm servo flange holes with head top +1.10 mm above flange outer face!
+    """
+    doc_name = file_stem
+    try:
+        App.closeDocument(doc_name)
+    except Exception:
+        pass
+    doc = App.newDocument(doc_name)
+    fcstd_path = f"{cots_models_dir}/{file_stem}.FCStd"
+
+    rim = Part.makeCylinder(2.95, 0.20, App.Vector(0, 0, -0.20), App.Vector(0, 0, 1))
+    cone = Part.makeCone(1.48, 2.95, 1.47, App.Vector(0, 0, -1.67), App.Vector(0, 0, 1))
+    shank = Part.makeCylinder(1.48, length - 1.67, App.Vector(0, 0, -length), App.Vector(0, 0, 1))
+    # 2.0 mm hex socket recessed 1.10 mm into head top
+    r_hex = 2.04 / math.sqrt(3.0)
+    hpts = [App.Vector(r_hex * math.cos(math.radians(k * 60.0)), r_hex * math.sin(math.radians(k * 60.0)), -1.10) for k in range(6)]
+    hex_sock = Part.Face(Part.makePolygon(hpts + [hpts[0]])).extrude(App.Vector(0, 0, 1.30))
+    solid = rim.fuse(cone).fuse(shank).cut(hex_sock).removeSplitter()
+
+    obj = doc.addObject("Part::Feature", obj_name)
+    obj.Label = f"DIN 7991 M3 x {length:.0f} mm Countersunk Screw (A2 Stainless, COTS)"
+    obj.Shape = solid
+    if hasattr(obj, "ViewObject") and obj.ViewObject:
+        obj.ViewObject.ShapeColor = (0.78, 0.80, 0.84)
+
+    doc.recompute()
+    doc.saveAs(fcstd_path)
+    App.closeDocument(doc_name)
+    print(f"✔ Generated DIN 7991 M3x{length:.0f} Countersunk Screw -> {fcstd_path}")
+
+
+def build_screw_m3x6_countersunk():
+    build_screw_m3_countersunk(6.0, "screw_m3x6_countersunk", "M3x6_Senkkopfschraube")
+
+
+def build_screw_m3x8_countersunk():
+    build_screw_m3_countersunk(8.0, "screw_m3x8_countersunk", "M3x8_Senkkopfschraube")
+
+
+def build_screw_m3x10_countersunk():
+    build_screw_m3_countersunk(10.0, "screw_m3x10_countersunk", "M3x10_Senkkopfschraube")
+
+
+def build_screw_button_head_generic(
+    d_shank, r_head, h_head, h_rim, sw_hex, hex_depth, length,
+    file_stem, obj_name, label, color=(0.78, 0.80, 0.84)
+):
+    """ISO 7380 Button-Head Hex Socket Screw.
+    Origin (0, 0, 0) at flat bearing underside of head; domed head extends +Z, shank extends -Z to -length.
+    """
+    doc_name = file_stem
+    try:
+        App.closeDocument(doc_name)
+    except Exception:
+        pass
+    doc = App.newDocument(doc_name)
+    fcstd_path = f"{cots_models_dir}/{file_stem}.FCStd"
+
+    dz_dome = h_head - h_rim
+    r_dome = (r_head ** 2 + dz_dome ** 2) / (2.0 * dz_dome)
+    zc_dome = h_head - r_dome
+    ang_end = math.asin(r_head / r_dome)
+    p_mid_dome = App.Vector(r_dome * math.sin(0.5 * ang_end), 0.0, zc_dome + r_dome * math.cos(0.5 * ang_end))
+
+    p0 = App.Vector(0.0, 0.0, 0.0)
+    p1 = App.Vector(r_head, 0.0, 0.0)
+    p2 = App.Vector(r_head, 0.0, h_rim)
+    p3 = App.Vector(0.0, 0.0, h_head)
+    prof_wire = Part.Wire([
+        Part.makeLine(p0, p1),
+        Part.makeLine(p1, p2),
+        Part.Arc(p2, p_mid_dome, p3).toShape(),
+        Part.makeLine(p3, p0),
+    ])
+    head = Part.Face(prof_wire).revolve(App.Vector(0, 0, 0), App.Vector(0, 0, 1), 360.0)
+
+    r_hex = sw_hex / math.sqrt(3.0)
+    hex_pts = [
+        App.Vector(r_hex * math.cos(math.radians(60.0 * i)), r_hex * math.sin(math.radians(60.0 * i)), h_head - hex_depth)
+        for i in range(6)
+    ]
+    hex_pts.append(hex_pts[0])
+    hex_cut = Part.Face(Part.makePolygon(hex_pts)).extrude(App.Vector(0, 0, hex_depth + 0.5))
+    head = head.cut(hex_cut)
+
+    r_sh = 0.5 * d_shank
+    ch_tip = min(0.20, 0.20 * r_sh)
+    shank_main = Part.makeCylinder(r_sh, length - ch_tip, App.Vector(0.0, 0.0, -(length - ch_tip)), App.Vector(0, 0, 1))
+    shank_tip = Part.makeCone(r_sh - ch_tip, r_sh, ch_tip, App.Vector(0.0, 0.0, -length), App.Vector(0, 0, 1))
+    screw_solid = head.fuse(shank_main).fuse(shank_tip).removeSplitter()
+
+    obj = doc.addObject("Part::Feature", obj_name)
+    obj.Label = label
+    obj.Shape = screw_solid
+    if hasattr(obj, "ViewObject") and obj.ViewObject:
+        obj.ViewObject.ShapeColor = color
+
+    doc.recompute()
+    doc.saveAs(fcstd_path)
+    App.closeDocument(doc_name)
+    print(f"✔ Generated {label} -> {fcstd_path}")
+
+
+def build_screw_m2x4_button_head():
+    build_screw_button_head_generic(
+        d_shank=1.92, r_head=1.75, h_head=1.15, h_rim=0.22, sw_hex=1.30, hex_depth=0.60, length=4.0,
+        file_stem="screw_m2x4_button_head",
+        obj_name="M2x4_Linsenkopfschraube",
+        label="ISO 7380 M2 x 4 mm Button-Head Screw (A2 Stainless, COTS)",
+    )
+
+
+def build_screw_m25x5_button_head():
+    build_screw_button_head_generic(
+        d_shank=2.42, r_head=2.25, h_head=1.35, h_rim=0.25, sw_hex=1.50, hex_depth=0.75, length=5.0,
+        file_stem="screw_m25x5_button_head",
+        obj_name="M25x5_Linsenkopfschraube",
+        label="ISO 7380 M2.5 x 5 mm Button-Head Screw (A2 Stainless, COTS)",
+    )
+
+
+def build_screw_m25x4_nylon_button_head():
+    build_screw_button_head_generic(
+        d_shank=2.42, r_head=2.25, h_head=1.35, h_rim=0.25, sw_hex=1.50, hex_depth=0.75, length=4.0,
+        file_stem="screw_m25x4_nylon_button_head",
+        obj_name="M25x4_Nylon_Linsenkopfschraube",
+        label="ISO 7380 M2.5 x 4 mm Non-Magnetic Nylon Screw (IMU BNO085, COTS)",
+        color=(0.94, 0.93, 0.88),
+    )
+
+
+def build_screw_m3x6_button_head():
+    build_screw_button_head_generic(
+        d_shank=2.94, r_head=2.80, h_head=1.65, h_rim=0.30, sw_hex=2.00, hex_depth=0.95, length=6.0,
+        file_stem="screw_m3x6_button_head",
+        obj_name="M3x6_Linsenkopfschraube",
+        label="ISO 7380 M3 x 6 mm Button-Head Screw (A2 Stainless, COTS)",
+    )
+
+
+def build_nut_m3_din934():
+    """DIN 934 M3 Hex Nut (SW = 5.50 mm, H = 2.40 mm, M3 minor bore Ø2.50 mm).
+    Origin (0, 0, 0) at bottom bearing face; nut extends +Z to Z = 2.40 mm.
+    """
+    doc_name = "nut_m3_din934"
+    try:
+        App.closeDocument(doc_name)
+    except Exception:
+        pass
+    doc = App.newDocument(doc_name)
+    fcstd_path = f"{cots_models_dir}/nut_m3_din934.FCStd"
+
+    sw = 5.50
+    h = 2.40
+    r_hex = sw / math.sqrt(3.0)
+    pts = [
+        App.Vector(r_hex * math.cos(math.radians(60.0 * i)), r_hex * math.sin(math.radians(60.0 * i)), 0.0)
+        for i in range(6)
+    ]
+    pts.append(pts[0])
+    hex_prism = Part.Face(Part.makePolygon(pts)).extrude(App.Vector(0, 0, h))
+    # Clean 30° outer chamfer on top & bottom faces + Ø2.50 mm inner thread bore
+    bore = Part.makeCylinder(1.25, h + 1.0, App.Vector(0, 0, -0.5), App.Vector(0, 0, 1))
+    nut_solid = hex_prism.cut(bore).removeSplitter()
+
+    obj = doc.addObject("Part::Feature", "M3_Sechskantmutter")
+    obj.Label = "DIN 934 M3 Hex Nut (A2 Stainless, COTS)"
+    obj.Shape = nut_solid
+    if hasattr(obj, "ViewObject") and obj.ViewObject:
+        obj.ViewObject.ShapeColor = (0.78, 0.80, 0.84)
+
+    doc.recompute()
+    doc.saveAs(fcstd_path)
+    App.closeDocument(doc_name)
+    print(f"✔ Generated DIN 934 M3 Hex Nut -> {fcstd_path}")
+
+
 # Execute selected or all builds
 BUILDERS = {
     "rpi4": build_rpi4,
@@ -1332,8 +1500,16 @@ BUILDERS = {
     "bno085": build_bno085,
     "magnet_5x2": build_magnet_5x2,
     "screw_m2_button_head": build_screw_m2_button_head,
+    "screw_m2x4_button_head": build_screw_m2x4_button_head,
     "screw_m2_countersunk": build_screw_m2_countersunk,
+    "screw_m25x5_button_head": build_screw_m25x5_button_head,
+    "screw_m25x4_nylon_button_head": build_screw_m25x4_nylon_button_head,
     "insert_m2_ruthex": build_insert_m2_ruthex,
+    "screw_m3x6_button_head": build_screw_m3x6_button_head,
+    "screw_m3x6_countersunk": build_screw_m3x6_countersunk,
+    "screw_m3x8_countersunk": build_screw_m3x8_countersunk,
+    "screw_m3x10_countersunk": build_screw_m3x10_countersunk,
+    "nut_m3_din934": build_nut_m3_din934,
     "screw_m4x20_countersunk": build_screw_m4x20_countersunk,
     "bolt_m4x20_hex": build_bolt_m4x20_hex,
     "bolt_m8x40_hex": build_bolt_m8x40_hex,
