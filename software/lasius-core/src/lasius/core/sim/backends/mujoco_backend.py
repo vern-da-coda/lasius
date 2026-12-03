@@ -1,7 +1,7 @@
 """
 MuJoCo Physics Backend (`lasius.core.sim.backends.mujoco_backend`).
 
-Implements the unified `PhysicsBackend` interface on top of MuJoCo (>= 3.0 / 4.0)
+Implements the unified `PhysicsBackend` interface on top of MuJoCo (>= 3.2 / 4.0)
 for high-speed, smooth rigid-body contact dynamics, procedural `<hfield>` uneven
 terrains, `mj_ray` ToF sensing, and optional passive 3D viewer visualization.
 
@@ -21,7 +21,6 @@ import math
 from pathlib import Path
 import time
 from typing import Dict, List, Optional, Sequence
-import xml.etree.ElementTree as ET
 
 import numpy as np
 
@@ -171,60 +170,41 @@ class MuJoCoBackend(PhysicsBackend):
         mujoco.mj_forward(self.model, self.data)
 
     def _load_model(self) -> "mujoco.MjModel":
-        """Loads MJCF, patching in an `<hfield>` terrain when `terrain_type != FLAT`."""
+        """Loads MJCF, patching in an `<hfield>` terrain via `MjSpec` when `terrain_type != FLAT`."""
         if self.terrain_type == TerrainType.FLAT:
             return mujoco.MjModel.from_xml_path(str(self.model_path))
 
-        tree = ET.parse(self.model_path)
-        root = tree.getroot()
-
-        # Resolve `meshdir` to an absolute path so `from_xml_string` finds every STL
-        compiler = root.find("compiler")
-        if compiler is not None and "meshdir" in compiler.attrib:
-            abs_meshdir = (self.model_path.parent / compiler.attrib["meshdir"]).resolve()
-            compiler.attrib["meshdir"] = str(abs_meshdir)
+        spec = mujoco.MjSpec.from_file(str(self.model_path))
 
         # Add reusable heightfield asset with fixed vertical range [-0.60, +0.60] m
-        asset = root.find("asset")
-        if asset is None:
-            asset = ET.SubElement(root, "asset")
         half = self.terrain.half_extent_m
-        ET.SubElement(
-            asset,
-            "hfield",
-            {
-                "name": "terrain_hfield",
-                "nrow": str(self.terrain.grid_size),
-                "ncol": str(self.terrain.grid_size),
-                "size": f"{half:.6f} {half:.6f} {_HFIELD_Z_SPAN:.6f} {_HFIELD_Z_BASE:.6f}",
-            },
+        n = self.terrain.grid_size
+        spec.add_hfield(
+            name="terrain_hfield",
+            nrow=n,
+            ncol=n,
+            size=[half, half, _HFIELD_Z_SPAN, _HFIELD_Z_BASE],
+            userdata=np.full(n * n, 0.5, dtype=np.float32),
         )
 
         # Replace flat floor plane with heightfield geom in group 0
-        worldbody = root.find("worldbody")
-        assert worldbody is not None, "MJCF missing <worldbody>"
-        for elem in list(worldbody.findall("geom")):
-            if elem.attrib.get("name") == "floor":
-                worldbody.remove(elem)
-        ET.SubElement(
-            worldbody,
-            "geom",
-            {
-                "name": "terrain",
-                "type": "hfield",
-                "hfield": "terrain_hfield",
-                "pos": f"0 0 {_HFIELD_Z_OFFSET:.6f}",
-                "material": "terrain_mat",
-                "contype": "2",
-                "conaffinity": "1",
-                "group": "0",
-                "condim": "3",
-                "friction": f"{self.lateral_friction:.4f} 0.005 0.0001",
-            },
+        floor = spec.geom("floor")
+        if floor is not None:
+            spec.delete(floor)
+        spec.worldbody.add_geom(
+            name="terrain",
+            type=mujoco.mjtGeom.mjGEOM_HFIELD,
+            hfieldname="terrain_hfield",
+            pos=[0.0, 0.0, _HFIELD_Z_OFFSET],
+            material="terrain_mat",
+            contype=2,
+            conaffinity=1,
+            group=0,
+            condim=3,
+            friction=[self.lateral_friction, 0.005, 0.0001],
         )
 
-        xml_str = ET.tostring(root, encoding="unicode")
-        return mujoco.MjModel.from_xml_string(xml_str)
+        return spec.compile()
 
     @property
     def active_terrain_mode(self) -> TerrainType:
