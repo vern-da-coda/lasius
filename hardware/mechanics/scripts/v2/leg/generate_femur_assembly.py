@@ -77,7 +77,7 @@ def make_link(name, label, target_obj, placement=None, color=None, transparency=
 
 
 # Component Colors & Styles
-COLOR_FEMUR_BODY = (0.12, 0.35, 0.65)      # Technical Mittelblau PETG
+COLOR_FEMUR_BODY = (0.18, 0.22, 0.28)      # Navy PETG (canopy family)
 COLOR_COVER_FRAME = (0.15, 0.15, 0.18)     # Graphitschwarz PETG Bezel
 COLOR_CANOPY = (0.85, 0.92, 0.98)          # Eisblau Plexiglas / Acrylic
 COLOR_ADC_BLUE = (0.04, 0.38, 0.88)        # Adafruit Signal Blue PCB
@@ -93,8 +93,8 @@ make_link("Femur_Body", "1. Femur Monolithic Housing (PETG)", doc_femur.Femur_Bo
 p_ads = App.Placement(App.Vector(50.00, 2.50, -4.80), App.Rotation())
 make_link("ADS1115_Board", "2. Encapsulated Leg ADC (ADS1115 0x48)", doc_ads.ADS1115_Board, placement=p_ads, color=None)
 
-# 3. Monolithic Service Cover & Canopy (Draped Convex Eisblau 55%)
-make_link("Femur_Cover", "3. Femur Service Cover & Canopy (Monolithic Eisblau 55%)", doc_cover.Femur_Cover, color=COLOR_CANOPY, transparency=55)
+# 3. Monolithic Bionic Proximal-Claw Service Cover (Opaque Navy PETG)
+make_link("Femur_Cover", "3. Femur Service Cover (Bionic Proximal Claw Skeleton, Navy PETG)", doc_cover.Femur_Cover, color=COLOR_FEMUR_BODY, transparency=0)
 
 # 4. 4x Ruthex M2 Brass Heat-Set Inserts & 4x DIN 7991 M2 x 6 mm Countersunk Cover Screws (COTS)
 #    Femur v2.1 slim capsule: LID_Z_FLOOR = 8.00 mm -> Insert top at Z = 7.95 mm, Screw head top at Z = 10.43 mm

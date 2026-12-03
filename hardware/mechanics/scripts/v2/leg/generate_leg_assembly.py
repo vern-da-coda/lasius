@@ -187,7 +187,7 @@ asm_l.Visibility = True
 
 # 1. Structural Parts & Subassemblies
 p_coxa_l = App.Placement(App.Vector(74.70, -6.50, -15.25), rot_c)
-make_link(doc_l, asm_l, "Coxa", "1. Coxa (Monolithic Joint Segment, PETG)", doc_coxa.Coxa, p_coxa_l, (0.15, 0.65, 0.45))
+make_link(doc_l, asm_l, "Coxa", "1. Coxa (Monolithic Joint Segment, PETG)", doc_coxa.Coxa, p_coxa_l, (0.18, 0.22, 0.28))
 
 rot_femur_l = App.Rotation(App.Vector(0, 1, 0), -alpha_deg)
 p_femur_l = App.Placement(App.Vector(56.50, 0.00, 0.00), rot_femur_l)
@@ -328,7 +328,7 @@ make_link(
     "1. Coxa Right (Mirrored Monolithic Joint Segment, PETG)",
     doc_coxa.Coxa,
     p_coxa_r,
-    (0.15, 0.65, 0.45),
+    (0.18, 0.22, 0.28),
     scale=App.Vector(1.0, 1.0, -1.0),
 )
 
@@ -350,7 +350,7 @@ make_link(
     "1. Femur Monolithic Housing Right (Mirrored PETG)",
     doc_femur.Femur_Body,
     App.Placement(),
-    (0.12, 0.35, 0.65),
+    (0.18, 0.22, 0.28),
     scale=App.Vector(1.0, -1.0, 1.0),
 )
 p_ads_r = App.Placement(App.Vector(50.00, -2.50, -4.80), App.Rotation(App.Vector(0, 0, 1), 180.0))
@@ -367,11 +367,11 @@ make_link(
     doc_r,
     femur_part_r,
     "Femur_Cover",
-    "3. Femur Service Cover & Canopy Right (Mirrored Eisblau 55%)",
+    "3. Femur Service Cover Right (Mirrored Bionic Proximal Claw, Navy PETG)",
     doc_f_cover.Femur_Cover,
     App.Placement(),
-    (0.85, 0.92, 0.98),
-    transparency=55,
+    (0.18, 0.22, 0.28),
+    transparency=0,
     scale=App.Vector(1.0, -1.0, 1.0),
 )
 
@@ -453,7 +453,7 @@ make_link(
     "3. Bionic Curved Tarsus Lever Right (Mirrored PETG)",
     doc_tarsus.Tarsus,
     p_tarsus_r,
-    (0.92, 0.45, 0.10),
+    (0.18, 0.22, 0.28),
     scale=App.Vector(1.0, 1.0, -1.0),
 )
 make_link(
@@ -463,7 +463,7 @@ make_link(
     "3b. Slip-On Bionic Spoon Shoe Right (Mirrored TPU/PETG)",
     doc_tarsus_shoe.Tarsus_Shoe,
     p_tarsus_r,
-    (0.18, 0.58, 0.68),
+    (0.11, 0.12, 0.14),
     scale=App.Vector(1.0, 1.0, -1.0),
 )
 
