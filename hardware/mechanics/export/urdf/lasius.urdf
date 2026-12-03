@@ -9,8 +9,8 @@
   <material name="petg_graphite">
     <color rgba="0.15 0.17 0.21 1.0"/>
   </material>
-  <material name="canopy_iceblue">
-    <color rgba="0.82 0.90 0.98 0.45"/>
+  <material name="canopy_navy">
+    <color rgba="0.18 0.22 0.28 0.35"/>
   </material>
   <material name="coxa_navy">
     <color rgba="0.18 0.22 0.28 1.0"/>
@@ -30,6 +30,9 @@
   <material name="pcb_green">
     <color rgba="0.08 0.52 0.24 1.0"/>
   </material>
+  <material name="pcb_blue">
+    <color rgba="0.06 0.38 0.86 1.0"/>
+  </material>
   <material name="pcb_red">
     <color rgba="0.75 0.15 0.15 1.0"/>
   </material>
@@ -38,9 +41,9 @@
   </material>
   <link name="base_link">
     <inertial>
-      <origin xyz="0.000000 0.000000 0.032000" rpy="0 0 0"/>
-      <mass value="0.722331"/>
-      <inertia ixx="4.20000000e-03" iyy="8.50000000e-03" izz="1.15000000e-02" ixy="0.00000000e+00" ixz="0.00000000e+00" iyz="0.00000000e+00"/>
+      <origin xyz="0.042200 0.000000 0.028961" rpy="0 0 0"/>
+      <mass value="1.027679"/>
+      <inertia ixx="4.40000000e-03" iyy="1.28313438e-02" izz="1.58313438e-02" ixy="0.00000000e+00" ixz="0.00000000e+00" iyz="0.00000000e+00"/>
     </inertial>
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0"/>
@@ -89,7 +92,7 @@
       <geometry>
         <mesh filename="meshes/chassis_canopy.stl" scale="1 1 1"/>
       </geometry>
-      <material name="canopy_iceblue"/>
+      <material name="canopy_navy"/>
     </visual>
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0"/>
@@ -112,10 +115,58 @@
       </geometry>
       <material name="pcb_black"/>
     </visual>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <mesh filename="meshes/head_structure.stl" scale="1 1 1"/>
+      </geometry>
+      <material name="petg_anthracite"/>
+    </visual>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <mesh filename="meshes/head_navy.stl" scale="1 1 1"/>
+      </geometry>
+      <material name="coxa_navy"/>
+    </visual>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <mesh filename="meshes/head_mandibles.stl" scale="1 1 1"/>
+      </geometry>
+      <material name="kufe_dark"/>
+    </visual>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <mesh filename="meshes/head_servos.stl" scale="1 1 1"/>
+      </geometry>
+      <material name="servo_matte"/>
+    </visual>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <mesh filename="meshes/head_camera.stl" scale="1 1 1"/>
+      </geometry>
+      <material name="pcb_green"/>
+    </visual>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <mesh filename="meshes/head_tof.stl" scale="1 1 1"/>
+      </geometry>
+      <material name="pcb_red"/>
+    </visual>
     <collision>
       <origin xyz="0.000000 0.000000 0.036000" rpy="0.000000 0.000000 0.000000"/>
       <geometry>
         <box size="0.240000 0.120000 0.092000"/>
+      </geometry>
+    </collision>
+    <collision>
+      <origin xyz="0.185000 0.000000 0.016000" rpy="0.000000 0.000000 0.000000"/>
+      <geometry>
+        <box size="0.110000 0.066000 0.068000"/>
       </geometry>
     </collision>
   </link>
@@ -130,8 +181,8 @@
   <link name="link_lf_coxa">
     <inertial>
       <origin xyz="0.032000 0.000000 0.004000" rpy="0 0 0"/>
-      <mass value="0.166223"/>
-      <inertia ixx="4.83488610e-05" iyy="1.41342904e-04" izz="1.43048767e-04" ixy="0.00000000e+00" ixz="0.00000000e+00" iyz="0.00000000e+00"/>
+      <mass value="0.166562"/>
+      <inertia ixx="4.91844205e-05" iyy="1.41797669e-04" izz="1.44176121e-04" ixy="0.00000000e+00" ixz="0.00000000e+00" iyz="0.00000000e+00"/>
     </inertial>
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0"/>
@@ -172,8 +223,8 @@
   <link name="link_lf_femur">
     <inertial>
       <origin xyz="0.050000 0.000000 0.000000" rpy="0 0 0"/>
-      <mass value="0.064279"/>
-      <inertia ixx="4.55999679e-05" iyy="1.20535398e-04" izz="1.49530556e-04" ixy="0.00000000e+00" ixz="0.00000000e+00" iyz="0.00000000e+00"/>
+      <mass value="0.064226"/>
+      <inertia ixx="4.55607426e-05" iyy="1.20494204e-04" izz="1.49452397e-04" ixy="0.00000000e+00" ixz="0.00000000e+00" iyz="0.00000000e+00"/>
     </inertial>
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0"/>
@@ -188,6 +239,13 @@
         <mesh filename="meshes/femur_cover_left.stl" scale="1 1 1"/>
       </geometry>
       <material name="femur_navy"/>
+    </visual>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <mesh filename="meshes/ads1115_left.stl" scale="1 1 1"/>
+      </geometry>
+      <material name="pcb_blue"/>
     </visual>
     <collision>
       <origin xyz="0.050000 0.000000 0.000000" rpy="0.000000 0.000000 0.000000"/>
@@ -207,8 +265,8 @@
   <link name="link_lf_tibia">
     <inertial>
       <origin xyz="0.052000 0.000000 0.005000" rpy="0 0 0"/>
-      <mass value="0.123715"/>
-      <inertia ixx="4.88329123e-05" iyy="1.47615554e-04" izz="1.54592022e-04" ixy="0.00000000e+00" ixz="0.00000000e+00" iyz="0.00000000e+00"/>
+      <mass value="0.123335"/>
+      <inertia ixx="4.86931936e-05" iyy="1.47216848e-04" izz="1.54113247e-04" ixy="0.00000000e+00" ixz="0.00000000e+00" iyz="0.00000000e+00"/>
     </inertial>
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0"/>
@@ -288,8 +346,8 @@
   <link name="link_lm_coxa">
     <inertial>
       <origin xyz="0.032000 0.000000 0.004000" rpy="0 0 0"/>
-      <mass value="0.166223"/>
-      <inertia ixx="4.83488610e-05" iyy="1.41342904e-04" izz="1.43048767e-04" ixy="0.00000000e+00" ixz="0.00000000e+00" iyz="0.00000000e+00"/>
+      <mass value="0.166562"/>
+      <inertia ixx="4.91844205e-05" iyy="1.41797669e-04" izz="1.44176121e-04" ixy="0.00000000e+00" ixz="0.00000000e+00" iyz="0.00000000e+00"/>
     </inertial>
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0"/>
@@ -330,8 +388,8 @@
   <link name="link_lm_femur">
     <inertial>
       <origin xyz="0.050000 0.000000 0.000000" rpy="0 0 0"/>
-      <mass value="0.064279"/>
-      <inertia ixx="4.55999679e-05" iyy="1.20535398e-04" izz="1.49530556e-04" ixy="0.00000000e+00" ixz="0.00000000e+00" iyz="0.00000000e+00"/>
+      <mass value="0.064226"/>
+      <inertia ixx="4.55607426e-05" iyy="1.20494204e-04" izz="1.49452397e-04" ixy="0.00000000e+00" ixz="0.00000000e+00" iyz="0.00000000e+00"/>
     </inertial>
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0"/>
@@ -346,6 +404,13 @@
         <mesh filename="meshes/femur_cover_left.stl" scale="1 1 1"/>
       </geometry>
       <material name="femur_navy"/>
+    </visual>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <mesh filename="meshes/ads1115_left.stl" scale="1 1 1"/>
+      </geometry>
+      <material name="pcb_blue"/>
     </visual>
     <collision>
       <origin xyz="0.050000 0.000000 0.000000" rpy="0.000000 0.000000 0.000000"/>
@@ -365,8 +430,8 @@
   <link name="link_lm_tibia">
     <inertial>
       <origin xyz="0.052000 0.000000 0.005000" rpy="0 0 0"/>
-      <mass value="0.123715"/>
-      <inertia ixx="4.88329123e-05" iyy="1.47615554e-04" izz="1.54592022e-04" ixy="0.00000000e+00" ixz="0.00000000e+00" iyz="0.00000000e+00"/>
+      <mass value="0.123335"/>
+      <inertia ixx="4.86931936e-05" iyy="1.47216848e-04" izz="1.54113247e-04" ixy="0.00000000e+00" ixz="0.00000000e+00" iyz="0.00000000e+00"/>
     </inertial>
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0"/>
@@ -446,8 +511,8 @@
   <link name="link_lr_coxa">
     <inertial>
       <origin xyz="0.032000 0.000000 0.004000" rpy="0 0 0"/>
-      <mass value="0.166223"/>
-      <inertia ixx="4.83488610e-05" iyy="1.41342904e-04" izz="1.43048767e-04" ixy="0.00000000e+00" ixz="0.00000000e+00" iyz="0.00000000e+00"/>
+      <mass value="0.166562"/>
+      <inertia ixx="4.91844205e-05" iyy="1.41797669e-04" izz="1.44176121e-04" ixy="0.00000000e+00" ixz="0.00000000e+00" iyz="0.00000000e+00"/>
     </inertial>
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0"/>
@@ -488,8 +553,8 @@
   <link name="link_lr_femur">
     <inertial>
       <origin xyz="0.050000 0.000000 0.000000" rpy="0 0 0"/>
-      <mass value="0.064279"/>
-      <inertia ixx="4.55999679e-05" iyy="1.20535398e-04" izz="1.49530556e-04" ixy="0.00000000e+00" ixz="0.00000000e+00" iyz="0.00000000e+00"/>
+      <mass value="0.064226"/>
+      <inertia ixx="4.55607426e-05" iyy="1.20494204e-04" izz="1.49452397e-04" ixy="0.00000000e+00" ixz="0.00000000e+00" iyz="0.00000000e+00"/>
     </inertial>
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0"/>
@@ -504,6 +569,13 @@
         <mesh filename="meshes/femur_cover_left.stl" scale="1 1 1"/>
       </geometry>
       <material name="femur_navy"/>
+    </visual>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <mesh filename="meshes/ads1115_left.stl" scale="1 1 1"/>
+      </geometry>
+      <material name="pcb_blue"/>
     </visual>
     <collision>
       <origin xyz="0.050000 0.000000 0.000000" rpy="0.000000 0.000000 0.000000"/>
@@ -523,8 +595,8 @@
   <link name="link_lr_tibia">
     <inertial>
       <origin xyz="0.052000 0.000000 0.005000" rpy="0 0 0"/>
-      <mass value="0.123715"/>
-      <inertia ixx="4.88329123e-05" iyy="1.47615554e-04" izz="1.54592022e-04" ixy="0.00000000e+00" ixz="0.00000000e+00" iyz="0.00000000e+00"/>
+      <mass value="0.123335"/>
+      <inertia ixx="4.86931936e-05" iyy="1.47216848e-04" izz="1.54113247e-04" ixy="0.00000000e+00" ixz="0.00000000e+00" iyz="0.00000000e+00"/>
     </inertial>
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0"/>
@@ -604,8 +676,8 @@
   <link name="link_rf_coxa">
     <inertial>
       <origin xyz="0.032000 0.000000 0.004000" rpy="0 0 0"/>
-      <mass value="0.166223"/>
-      <inertia ixx="4.83488610e-05" iyy="1.41342904e-04" izz="1.43048767e-04" ixy="0.00000000e+00" ixz="0.00000000e+00" iyz="0.00000000e+00"/>
+      <mass value="0.166562"/>
+      <inertia ixx="4.91844205e-05" iyy="1.41797669e-04" izz="1.44176121e-04" ixy="0.00000000e+00" ixz="0.00000000e+00" iyz="0.00000000e+00"/>
     </inertial>
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0"/>
@@ -646,8 +718,8 @@
   <link name="link_rf_femur">
     <inertial>
       <origin xyz="0.050000 0.000000 0.000000" rpy="0 0 0"/>
-      <mass value="0.064279"/>
-      <inertia ixx="4.55999679e-05" iyy="1.20535398e-04" izz="1.49530556e-04" ixy="0.00000000e+00" ixz="0.00000000e+00" iyz="0.00000000e+00"/>
+      <mass value="0.064226"/>
+      <inertia ixx="4.55607426e-05" iyy="1.20494204e-04" izz="1.49452397e-04" ixy="0.00000000e+00" ixz="0.00000000e+00" iyz="0.00000000e+00"/>
     </inertial>
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0"/>
@@ -662,6 +734,13 @@
         <mesh filename="meshes/femur_cover_right.stl" scale="1 1 1"/>
       </geometry>
       <material name="femur_navy"/>
+    </visual>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <mesh filename="meshes/ads1115_right.stl" scale="1 1 1"/>
+      </geometry>
+      <material name="pcb_blue"/>
     </visual>
     <collision>
       <origin xyz="0.050000 0.000000 0.000000" rpy="0.000000 0.000000 0.000000"/>
@@ -681,8 +760,8 @@
   <link name="link_rf_tibia">
     <inertial>
       <origin xyz="0.052000 0.000000 0.005000" rpy="0 0 0"/>
-      <mass value="0.123715"/>
-      <inertia ixx="4.88329123e-05" iyy="1.47615554e-04" izz="1.54592022e-04" ixy="0.00000000e+00" ixz="0.00000000e+00" iyz="0.00000000e+00"/>
+      <mass value="0.123335"/>
+      <inertia ixx="4.86931936e-05" iyy="1.47216848e-04" izz="1.54113247e-04" ixy="0.00000000e+00" ixz="0.00000000e+00" iyz="0.00000000e+00"/>
     </inertial>
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0"/>
@@ -762,8 +841,8 @@
   <link name="link_rm_coxa">
     <inertial>
       <origin xyz="0.032000 0.000000 0.004000" rpy="0 0 0"/>
-      <mass value="0.166223"/>
-      <inertia ixx="4.83488610e-05" iyy="1.41342904e-04" izz="1.43048767e-04" ixy="0.00000000e+00" ixz="0.00000000e+00" iyz="0.00000000e+00"/>
+      <mass value="0.166562"/>
+      <inertia ixx="4.91844205e-05" iyy="1.41797669e-04" izz="1.44176121e-04" ixy="0.00000000e+00" ixz="0.00000000e+00" iyz="0.00000000e+00"/>
     </inertial>
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0"/>
@@ -804,8 +883,8 @@
   <link name="link_rm_femur">
     <inertial>
       <origin xyz="0.050000 0.000000 0.000000" rpy="0 0 0"/>
-      <mass value="0.064279"/>
-      <inertia ixx="4.55999679e-05" iyy="1.20535398e-04" izz="1.49530556e-04" ixy="0.00000000e+00" ixz="0.00000000e+00" iyz="0.00000000e+00"/>
+      <mass value="0.064226"/>
+      <inertia ixx="4.55607426e-05" iyy="1.20494204e-04" izz="1.49452397e-04" ixy="0.00000000e+00" ixz="0.00000000e+00" iyz="0.00000000e+00"/>
     </inertial>
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0"/>
@@ -820,6 +899,13 @@
         <mesh filename="meshes/femur_cover_right.stl" scale="1 1 1"/>
       </geometry>
       <material name="femur_navy"/>
+    </visual>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <mesh filename="meshes/ads1115_right.stl" scale="1 1 1"/>
+      </geometry>
+      <material name="pcb_blue"/>
     </visual>
     <collision>
       <origin xyz="0.050000 0.000000 0.000000" rpy="0.000000 0.000000 0.000000"/>
@@ -839,8 +925,8 @@
   <link name="link_rm_tibia">
     <inertial>
       <origin xyz="0.052000 0.000000 0.005000" rpy="0 0 0"/>
-      <mass value="0.123715"/>
-      <inertia ixx="4.88329123e-05" iyy="1.47615554e-04" izz="1.54592022e-04" ixy="0.00000000e+00" ixz="0.00000000e+00" iyz="0.00000000e+00"/>
+      <mass value="0.123335"/>
+      <inertia ixx="4.86931936e-05" iyy="1.47216848e-04" izz="1.54113247e-04" ixy="0.00000000e+00" ixz="0.00000000e+00" iyz="0.00000000e+00"/>
     </inertial>
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0"/>
@@ -920,8 +1006,8 @@
   <link name="link_rr_coxa">
     <inertial>
       <origin xyz="0.032000 0.000000 0.004000" rpy="0 0 0"/>
-      <mass value="0.166223"/>
-      <inertia ixx="4.83488610e-05" iyy="1.41342904e-04" izz="1.43048767e-04" ixy="0.00000000e+00" ixz="0.00000000e+00" iyz="0.00000000e+00"/>
+      <mass value="0.166562"/>
+      <inertia ixx="4.91844205e-05" iyy="1.41797669e-04" izz="1.44176121e-04" ixy="0.00000000e+00" ixz="0.00000000e+00" iyz="0.00000000e+00"/>
     </inertial>
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0"/>
@@ -962,8 +1048,8 @@
   <link name="link_rr_femur">
     <inertial>
       <origin xyz="0.050000 0.000000 0.000000" rpy="0 0 0"/>
-      <mass value="0.064279"/>
-      <inertia ixx="4.55999679e-05" iyy="1.20535398e-04" izz="1.49530556e-04" ixy="0.00000000e+00" ixz="0.00000000e+00" iyz="0.00000000e+00"/>
+      <mass value="0.064226"/>
+      <inertia ixx="4.55607426e-05" iyy="1.20494204e-04" izz="1.49452397e-04" ixy="0.00000000e+00" ixz="0.00000000e+00" iyz="0.00000000e+00"/>
     </inertial>
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0"/>
@@ -978,6 +1064,13 @@
         <mesh filename="meshes/femur_cover_right.stl" scale="1 1 1"/>
       </geometry>
       <material name="femur_navy"/>
+    </visual>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <mesh filename="meshes/ads1115_right.stl" scale="1 1 1"/>
+      </geometry>
+      <material name="pcb_blue"/>
     </visual>
     <collision>
       <origin xyz="0.050000 0.000000 0.000000" rpy="0.000000 0.000000 0.000000"/>
@@ -997,8 +1090,8 @@
   <link name="link_rr_tibia">
     <inertial>
       <origin xyz="0.052000 0.000000 0.005000" rpy="0 0 0"/>
-      <mass value="0.123715"/>
-      <inertia ixx="4.88329123e-05" iyy="1.47615554e-04" izz="1.54592022e-04" ixy="0.00000000e+00" ixz="0.00000000e+00" iyz="0.00000000e+00"/>
+      <mass value="0.123335"/>
+      <inertia ixx="4.86931936e-05" iyy="1.47216848e-04" izz="1.54113247e-04" ixy="0.00000000e+00" ixz="0.00000000e+00" iyz="0.00000000e+00"/>
     </inertial>
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0"/>

@@ -262,13 +262,14 @@ def build_mjcf(out_path: Path = MJCF_OUT_PATH) -> Path:
         ("carbon_dark",      "0.16 0.16 0.18 1.0", "0.35", "0.4"),
         ("petg_anthracite",  "0.22 0.24 0.27 1.0", "0.30", "0.3"),
         ("petg_graphite",    "0.15 0.17 0.21 1.0", "0.30", "0.3"),
-        ("canopy_iceblue",   "0.82 0.90 0.98 0.45", "0.60", "0.7"),
+        ("canopy_navy",      "0.18 0.22 0.28 0.35", "0.50", "0.6"),
         ("coxa_navy",        "0.18 0.22 0.28 1.0", "0.35", "0.4"),
         ("femur_navy",       "0.18 0.22 0.28 1.0", "0.35", "0.4"),
-        ("tarsus_navy",        "0.18 0.22 0.28 1.0", "0.35", "0.4"),
+        ("tarsus_navy",      "0.18 0.22 0.28 1.0", "0.35", "0.4"),
         ("kufe_dark",        "0.11 0.12 0.14 1.0", "0.35", "0.4"),
         ("servo_matte",      "0.14 0.15 0.18 1.0", "0.20", "0.2"),
         ("pcb_green",        "0.08 0.52 0.24 1.0", "0.25", "0.3"),
+        ("pcb_blue",         "0.06 0.38 0.86 1.0", "0.25", "0.3"),
         ("pcb_red",          "0.75 0.15 0.15 1.0", "0.25", "0.3"),
         ("pcb_black",        "0.09 0.10 0.13 1.0", "0.25", "0.3"),
     ]
@@ -291,6 +292,16 @@ def build_mjcf(out_path: Path = MJCF_OUT_PATH) -> Path:
         "vl53l5cx_board.stl",
         "bno085_board.stl",
     ]
+    for h_stl in (
+        "head_structure.stl",
+        "head_navy.stl",
+        "head_mandibles.stl",
+        "head_servos.stl",
+        "head_camera.stl",
+        "head_tof.stl",
+    ):
+        if (URDF_MESH_DIR / h_stl).is_file():
+            mesh_files.append(h_stl)
     for side in ("left", "right"):
         mesh_files.extend(
             [
@@ -306,6 +317,8 @@ def build_mjcf(out_path: Path = MJCF_OUT_PATH) -> Path:
                 f"tarsus_shoe_{side}.stl",
             ]
         )
+        if (URDF_MESH_DIR / f"ads1115_{side}.stl").is_file():
+            mesh_files.append(f"ads1115_{side}.stl")
 
     for fname in mesh_files:
         mesh_path = URDF_MESH_DIR / fname
@@ -352,9 +365,21 @@ def build_mjcf(out_path: Path = MJCF_OUT_PATH) -> Path:
             "rpi4_model_b", "vl53l5cx_board", "bno085_board",
         ]
     )
-    chassis_mass_kg = (chassis_parts_mass_g + 165.0 + 95.0) * 1e-3
-    chassis_com = [0.0, 0.0, 0.032]
-    chassis_inertia = {"ixx": 0.0042, "iyy": 0.0085, "izz": 0.0115}
+    head_keys = ["head_structure", "head_navy", "head_mandibles", "head_servos", "head_camera", "head_tof"]
+    head_mass_g = sum(inertias[k]["mass_g"] for k in head_keys if k in inertias)
+    core_chassis_g = chassis_parts_mass_g + 165.0 + 95.0
+    chassis_mass_kg = (core_chassis_g + head_mass_g) * 1e-3
+    if head_mass_g > 0.0:
+        hx_m = sum(inertias[k]["mass_g"] * inertias[k]["com_m"][0] for k in head_keys if k in inertias) / head_mass_g
+        hz_m = sum(inertias[k]["mass_g"] * inertias[k]["com_m"][2] for k in head_keys if k in inertias) / head_mass_g
+        com_x = (head_mass_g * hx_m) / (core_chassis_g + head_mass_g)
+        com_z = (core_chassis_g * 0.032 + head_mass_g * hz_m) / (core_chassis_g + head_mass_g)
+        chassis_com = [com_x, 0.0, com_z]
+        dy_shift = (head_mass_g * 1e-3) * (hx_m - com_x) ** 2 + (core_chassis_g * 1e-3) * (com_x) ** 2
+    else:
+        chassis_com = [0.0, 0.0, 0.032]
+        dy_shift = 0.0
+    chassis_inertia = {"ixx": 0.0044, "iyy": 0.0085 + dy_shift, "izz": 0.0115 + dy_shift}
 
     ET.SubElement(
         base_body,
@@ -377,14 +402,27 @@ def build_mjcf(out_path: Path = MJCF_OUT_PATH) -> Path:
         ("chassis_belly_pan", "petg_graphite"),
         ("chassis_battery_hatch", "petg_graphite"),
         ("chassis_rpi_mount", "petg_anthracite"),
-        ("chassis_canopy", "canopy_iceblue"),
+        ("chassis_canopy", "canopy_navy"),
         ("rpi4_model_b", "pcb_green"),
         ("vl53l5cx_board", "pcb_red"),
         ("bno085_board", "pcb_black"),
     ]:
         _add_visual_mesh(base_body, mesh_name, mat_name)
 
+    for mesh_name, mat_name in [
+        ("head_structure", "petg_anthracite"),
+        ("head_navy", "coxa_navy"),
+        ("head_mandibles", "kufe_dark"),
+        ("head_servos", "servo_matte"),
+        ("head_camera", "pcb_green"),
+        ("head_tof", "pcb_red"),
+    ]:
+        if (URDF_MESH_DIR / f"{mesh_name}.stl").is_file():
+            _add_visual_mesh(base_body, mesh_name, mat_name)
+
     _add_collision_box(base_body, "col_base_link", [0.0, 0.0, 0.036], [0.240, 0.120, 0.092])
+    if head_mass_g > 0.0:
+        _add_collision_box(base_body, "col_head_assembly", [0.185, 0.0, 0.016], [0.110, 0.066, 0.068])
 
     # 2. Six Modular v2 Legs (Exact body_assembly.FCStd mount points & kinematics)
     legs_info = [
@@ -492,6 +530,8 @@ def build_mjcf(out_path: Path = MJCF_OUT_PATH) -> Path:
         )
         _add_visual_mesh(femur_body, f"femur_{side}", "femur_navy")
         _add_visual_mesh(femur_body, f"femur_cover_{side}", "femur_navy")
+        if (URDF_MESH_DIR / f"ads1115_{side}.stl").is_file():
+            _add_visual_mesh(femur_body, f"ads1115_{side}", "pcb_blue")
         _add_collision_box(femur_body, f"col_{leg_id}_femur", [femur_len * 0.5, 0.0, 0.0], [0.072, 0.026, 0.024])
         ET.SubElement(actuator_elem, "position", {"name": f"act_{femur_joint_name}", "joint": femur_joint_name})
 

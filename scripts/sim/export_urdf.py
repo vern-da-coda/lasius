@@ -91,13 +91,14 @@ def build_urdf():
         ("carbon_dark",      "0.16 0.16 0.18 1.0"),
         ("petg_anthracite",  "0.22 0.24 0.27 1.0"),
         ("petg_graphite",    "0.15 0.17 0.21 1.0"),
-        ("canopy_iceblue",   "0.82 0.90 0.98 0.45"),
+        ("canopy_navy",      "0.18 0.22 0.28 0.35"),
         ("coxa_navy",        "0.18 0.22 0.28 1.0"),
         ("femur_navy",       "0.18 0.22 0.28 1.0"),
-        ("tarsus_navy",        "0.18 0.22 0.28 1.0"),
+        ("tarsus_navy",      "0.18 0.22 0.28 1.0"),
         ("kufe_dark",        "0.11 0.12 0.14 1.0"),
         ("servo_matte",      "0.14 0.15 0.18 1.0"),
         ("pcb_green",        "0.08 0.52 0.24 1.0"),
+        ("pcb_blue",         "0.06 0.38 0.86 1.0"),
         ("pcb_red",          "0.75 0.15 0.15 1.0"),
         ("pcb_black",        "0.09 0.10 0.13 1.0"),
     ]
@@ -106,7 +107,7 @@ def build_urdf():
         ET.SubElement(mat_elem, "color", rgba=rgba)
 
     # -------------------------------------------------------------
-    # 1. Base Link (Full v2 Monocoque Chassis from body_assembly.FCStd)
+    # 1. Base Link (v2 Monocoque Chassis + Scorpion 2-Sensor Head from lasius_assembly.FCStd)
     # -------------------------------------------------------------
     base_link = ET.SubElement(robot, "link", name="base_link")
 
@@ -118,11 +119,24 @@ def build_urdf():
             "rpi4_model_b", "vl53l5cx_board", "bno085_board",
         ]
     )
+    head_keys = ["head_structure", "head_navy", "head_mandibles", "head_servos", "head_camera", "head_tof"]
+    head_mass_g = sum(inertias[k]["mass_g"] for k in head_keys if k in inertias)
     # Add 2S LiPo (165g) + 2x PCA9685 + TCA9548A + UBECs + fasteners (95g)
-    chassis_mass_kg = (chassis_parts_mass_g + 165.0 + 95.0) * 1e-3
-    chassis_com = [0.0, 0.0, 0.032]
+    core_chassis_g = chassis_parts_mass_g + 165.0 + 95.0
+    chassis_mass_kg = (core_chassis_g + head_mass_g) * 1e-3
+    # Mass-weighted CoM combining chassis core (0, 0, 0.032) and Scorpion head (~0.141, 0, 0.023)
+    if head_mass_g > 0.0:
+        hx_m = sum(inertias[k]["mass_g"] * inertias[k]["com_m"][0] for k in head_keys if k in inertias) / head_mass_g
+        hz_m = sum(inertias[k]["mass_g"] * inertias[k]["com_m"][2] for k in head_keys if k in inertias) / head_mass_g
+        com_x = (head_mass_g * hx_m) / (core_chassis_g + head_mass_g)
+        com_z = (core_chassis_g * 0.032 + head_mass_g * hz_m) / (core_chassis_g + head_mass_g)
+        chassis_com = [com_x, 0.0, com_z]
+        dy_shift = (head_mass_g * 1e-3) * (hx_m - com_x) ** 2 + (core_chassis_g * 1e-3) * (com_x) ** 2
+    else:
+        chassis_com = [0.0, 0.0, 0.032]
+        dy_shift = 0.0
     chassis_inertia = {
-        "ixx": 0.0042, "iyy": 0.0085, "izz": 0.0115,
+        "ixx": 0.0044, "iyy": 0.0085 + dy_shift, "izz": 0.0115 + dy_shift,
         "ixy": 0.0, "ixz": 0.0, "iyz": 0.0,
     }
     create_inertial(base_link, chassis_mass_kg, chassis_com, chassis_inertia)
@@ -133,18 +147,35 @@ def build_urdf():
     create_mesh_visual(base_link, "chassis_belly_pan.stl",     "petg_graphite")
     create_mesh_visual(base_link, "chassis_battery_hatch.stl", "petg_graphite")
     create_mesh_visual(base_link, "chassis_rpi_mount.stl",     "petg_anthracite")
-    create_mesh_visual(base_link, "chassis_canopy.stl",        "canopy_iceblue")
+    create_mesh_visual(base_link, "chassis_canopy.stl",        "canopy_navy")
     create_mesh_visual(base_link, "rpi4_model_b.stl",          "pcb_green")
     create_mesh_visual(base_link, "vl53l5cx_board.stl",        "pcb_red")
     create_mesh_visual(base_link, "bno085_board.stl",          "pcb_black")
+    for h_stl, h_mat in [
+        ("head_structure.stl", "petg_anthracite"),
+        ("head_navy.stl",      "coxa_navy"),
+        ("head_mandibles.stl", "kufe_dark"),
+        ("head_servos.stl",    "servo_matte"),
+        ("head_camera.stl",    "pcb_green"),
+        ("head_tof.stl",       "pcb_red"),
+    ]:
+        if os.path.exists(f"{URDF_OUT_DIR}/meshes/{h_stl}"):
+            create_mesh_visual(base_link, h_stl, h_mat)
 
-    # Compact chassis collision volume (strictly inside leg mount radius to avoid false self-collision!)
+    # Compact chassis & head collision volumes (strictly inside leg mount sweeps!)
     create_collision_box(
         base_link,
         [0.0, 0.0, 0.036],
         [0.0, 0.0, 0.0],
         [0.240, 0.120, 0.092],
     )
+    if head_mass_g > 0.0:
+        create_collision_box(
+            base_link,
+            [0.185, 0.0, 0.016],
+            [0.0, 0.0, 0.0],
+            [0.110, 0.066, 0.068],
+        )
 
     # -------------------------------------------------------------
     # 2. Six Modular v2 Legs (Exact body_assembly.FCStd mount points)
@@ -239,6 +270,8 @@ def build_urdf():
         create_inertial(link_femur, femur_mass, femur_com, femur_inertia)
         create_mesh_visual(link_femur, f"femur_{side}.stl",       "femur_navy")
         create_mesh_visual(link_femur, f"femur_cover_{side}.stl", "femur_navy")
+        if os.path.exists(f"{URDF_OUT_DIR}/meshes/ads1115_{side}.stl"):
+            create_mesh_visual(link_femur, f"ads1115_{side}.stl", "pcb_blue")
         create_collision_box(link_femur, [femur_len * 0.5, 0.0, 0.0], [0.0, 0.0, 0.0], [0.072, 0.026, 0.024])
 
         # ---------------------------------------------------------
