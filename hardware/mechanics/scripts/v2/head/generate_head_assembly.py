@@ -195,7 +195,7 @@ COVER_SCR_PTS = [
 
 # Colors (Style Guide §6)
 COLOR_ANTHRACITE = (0.20, 0.22, 0.25)   # Structural PETG (Head_Mount, Head_Platform, Mandible_Base, Cap)
-COLOR_TECH_BLUE = (0.12, 0.35, 0.65)    # Mechanical joints & PETG drive gears (Cardan, Mandible_Gears)
+COLOR_TECH_BLUE = (0.18, 0.22, 0.28)    # Mechanical joints & PETG drive gears (Cardan, Mandible_Gears)
 COLOR_TPU_DARK = (0.11, 0.12, 0.14)     # Flexible TPU 95A Fin-Ray® Mandibles (matches Tarsus_Shoe)
 COLOR_GRAPHITE = (0.15, 0.15, 0.18)     # Bionic Carapace Visor (Head_Cover)
 COLOR_SERVO = (0.10, 0.10, 0.12)        # Miuzei MZ996 black housing

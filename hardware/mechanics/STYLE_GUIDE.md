@@ -113,12 +113,12 @@ Electronics enclosures (BCM2711 SoC service cover, Femur ADC cover) use unified 
 
 ## 6. Color & Material Coding (Visual Identity in CAD & Digital Twin)
 
-For clear visual identification in FreeCAD and in the Three.js Digital Twin, the following color palette applies:
+For clear visual identification in FreeCAD and in the Three.js Digital Twin, the following color palette applies. **Body parts use only sober, technical colors (dark grey / navy). Saturated colors are reserved for PCBs and electronic COTS so they remain easy to identify.** (Coxa, Femur, Tarsus lever, Cardan & Gears = navy; Tibia = anthracite/graphite; Tarsus shoe = dark TPU.)
 
 | Subsystem / Role | Color | RGB Values | Material / Finish |
 | :--- | :--- | :--- | :--- |
 | **Structural Chassis & Limb Parts** | Anthracite / Slate Grey | `(0.20, 0.22, 0.25)` | Matte PETG / Carbon |
-| **Joint Cheeks & Brackets** | Technical Medium Blue | `(0.12, 0.35, 0.65)` | Matte PETG |
+| **Joint Cheeks & Brackets** (Coxa, Femur, Tarsus, Cardan, Gears) | Navy Blue (canopy family) | `(0.18, 0.22, 0.28)` | Matte PETG |
 | **Service Covers & Caps** | Graphite Black | `(0.15, 0.15, 0.18)` | Fine-texture PETG |
 | **Plexiglas Canopy** | Ice-Blue Translucent (55% Alpha) | `(0.85, 0.92, 0.98)` | PMMA Acrylic / Thermoformed |
 | **LiPo Battery Pack (COTS)** | Signal Gold / Yellow | `(0.95, 0.75, 0.10)` | Heat-shrink wrap |

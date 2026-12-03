@@ -49,7 +49,7 @@ if DO_EXPORT:
 COLOR_CFRP = (0.20, 0.22, 0.25)        # Anthracite / Carbon PETG body
 COLOR_COVER = (0.15, 0.15, 0.18)       # Graphite service cover
 COLOR_SERVO = (0.12, 0.12, 0.12)       # Matte black servo
-COLOR_ORANGE = (0.92, 0.45, 0.10)      # Anodized orange tarsus lever
+COLOR_ORANGE = (0.18, 0.22, 0.28)      # Navy tarsus lever (PETG, canopy family)
 COLOR_SWITCH = (0.15, 0.15, 0.15)      # Matte black switch
 COLOR_SPRING = (0.85, 0.85, 0.88)      # Stainless spring
 COLOR_BRASS = (0.85, 0.70, 0.20)       # Brass / hardened dowel pin

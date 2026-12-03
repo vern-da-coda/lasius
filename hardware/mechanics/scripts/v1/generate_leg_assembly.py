@@ -65,7 +65,7 @@ def make_link(name, label, target_obj, placement, color=None, parent=asm_part):
 rot_c = App.Rotation(App.Vector(0, 0, 1), 180.0).multiply(App.Rotation(App.Vector(1, 0, 0), 90.0))
 trans_coxa = App.Vector(74.70, -6.50, -15.25)
 p_coxa = App.Placement(trans_coxa, rot_c)
-make_link("Coxa_Bracket", "1. Coxa Bracket (3D Printed)", doc_coxa.Coxa_Bracket, p_coxa, (0.15, 0.65, 0.45))
+make_link("Coxa_Bracket", "1. Coxa Bracket (3D Printed)", doc_coxa.Coxa_Bracket, p_coxa, (0.18, 0.22, 0.28))
 
 # Femur Side Plates (2x Links to femur_plate.FCStd, 51.3 mm inner spacing)
 femur_1_mat = App.Matrix(1, 0, 0, 56.50,  0, 0, -1, 31.30,  0, 1, 0, 0.00,  0, 0, 0, 1.0)

@@ -65,7 +65,7 @@ if DO_EXPORT:
 
 # Material & Visual Identity Colors (Style Guide §6)
 COLOR_ANTHRACITE = (0.20, 0.22, 0.25)   # PETG Structural Base, Clamp, Adapter & Extension Column
-COLOR_TECH_BLUE = (0.12, 0.35, 0.65)    # PETG Bionic Belly Cradle & Single-Leg Test C-Yoke
+COLOR_TECH_BLUE = (0.18, 0.22, 0.28)    # PETG Bionic Belly Cradle & Single-Leg Test C-Yoke
 COLOR_GRAPHITE = (0.15, 0.15, 0.18)     # PETG Star Knob & Swivel Cap
 COLOR_PIN_ORANGE = (0.92, 0.45, 0.10)   # PETG M4 Lock Knobs & TPU Snap Sleeves (High-Vis Accent)
 COLOR_TPU_BLACK = (0.09, 0.09, 0.11)    # TPU 95A Anti-Slip & Vibration Pads

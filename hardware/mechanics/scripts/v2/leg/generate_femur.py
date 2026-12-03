@@ -517,7 +517,7 @@ if _is_main and not getattr(sys, "_generate_femur_ran", False):
 
         if hasattr(obj_body, "ViewObject") and obj_body.ViewObject is not None:
             obj_body.ViewObject.Visibility = True
-            obj_body.ViewObject.ShapeColor = (0.12, 0.35, 0.65)
+            obj_body.ViewObject.ShapeColor = (0.18, 0.22, 0.28)
 
         doc.recompute()
         doc.saveAs(fcstd_femur_path)

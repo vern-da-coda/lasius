@@ -54,8 +54,8 @@ if DO_EXPORT:
         os.makedirs(d, exist_ok=True)
 
 # Material / Visual Identity Colors
-COLOR_ORANGE = (0.92, 0.45, 0.10)      # Anodized orange bionic tarsus lever (PETG)
-COLOR_SHOE = (0.18, 0.58, 0.68)        # Contrasting bionic cyan-slate TPU/PETG shoe
+COLOR_ORANGE = (0.18, 0.22, 0.28)      # Navy tarsus lever (PETG, canopy family)
+COLOR_SHOE = (0.11, 0.12, 0.14)        # Dark TPU/PETG shoe
 
 # Dimensional Constants (mm)
 TARSUS_THICK = 5.60                    # Inner rocker tongue Z in [-2.80, +2.80] (0.40 mm clearance/side in 6.40 mm bay)
