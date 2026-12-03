@@ -44,8 +44,8 @@ def run_freecad_export():
         leaf = full_name.split("__")[-1].lower()
         n = full_name.lower()
 
-        # 1. Translucent Smoke-Grey PETG Canopies & Service Domes
-        if "canopy" in leaf or "femur_cover" in leaf:
+        # 1. Translucent Smoke-Grey PETG Chassis Canopy
+        if "canopy" in leaf:
             return "mat_canopy_smoke"
         # 2. Physical CNC-milled 2.0 mm Carbon Fiber Chassis Plates
         if "body_bottom" in leaf or "body_top" in leaf or "carbon" in leaf:
@@ -79,7 +79,7 @@ def run_freecad_export():
         if "shoe" in leaf:
             return "mat_tpu_black"
         # 7. Bionic Leg Skeletons -> Bambu PETG-CF Titan Grey (crisp contrast vs. black chassis/servos!)
-        if any(k in leaf for k in ("coxa", "femur_body", "tibia_body")):
+        if any(k in leaf for k in ("coxa", "femur_body", "femur_cover", "tibia_body")):
             return "mat_petg_titan_grey"
         if leaf in ("femur", "tibia") or ("femur" in leaf and "cover" not in leaf and "insert" not in leaf):
             return "mat_petg_titan_grey"

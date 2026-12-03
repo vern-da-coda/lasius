@@ -92,10 +92,10 @@ def build_urdf():
         ("petg_anthracite",  "0.22 0.24 0.27 1.0"),
         ("petg_graphite",    "0.15 0.17 0.21 1.0"),
         ("canopy_iceblue",   "0.82 0.90 0.98 0.45"),
-        ("coxa_teal",        "0.15 0.65 0.45 1.0"),
-        ("femur_blue",       "0.12 0.35 0.65 1.0"),
-        ("tarsus_orange",    "0.92 0.45 0.10 1.0"),
-        ("kufe_cyan",        "0.14 0.56 0.66 1.0"),
+        ("coxa_navy",        "0.18 0.22 0.28 1.0"),
+        ("femur_navy",       "0.18 0.22 0.28 1.0"),
+        ("tarsus_navy",        "0.18 0.22 0.28 1.0"),
+        ("kufe_dark",        "0.11 0.12 0.14 1.0"),
         ("servo_matte",      "0.14 0.15 0.18 1.0"),
         ("pcb_green",        "0.08 0.52 0.24 1.0"),
         ("pcb_red",          "0.75 0.15 0.15 1.0"),
@@ -215,7 +215,7 @@ def build_urdf():
 
         link_coxa = ET.SubElement(robot, "link", name=coxa_link_name)
         create_inertial(link_coxa, coxa_mass, coxa_com, coxa_inertia)
-        create_mesh_visual(link_coxa, f"coxa_{side}.stl",        "coxa_teal")
+        create_mesh_visual(link_coxa, f"coxa_{side}.stl",        "coxa_navy")
         create_mesh_visual(link_coxa, f"coxa_servo_{side}.stl",  "servo_matte")
         create_mesh_visual(link_coxa, f"femur_servo_{side}.stl", "servo_matte")
         create_collision_box(link_coxa, [coxa_len * 0.5, 0.0, 0.0], [0.0, 0.0, 0.0], [0.044, 0.030, 0.030])
@@ -237,8 +237,8 @@ def build_urdf():
 
         link_femur = ET.SubElement(robot, "link", name=femur_link_name)
         create_inertial(link_femur, femur_mass, femur_com, femur_inertia)
-        create_mesh_visual(link_femur, f"femur_{side}.stl",       "femur_blue")
-        create_mesh_visual(link_femur, f"femur_cover_{side}.stl", "canopy_iceblue")
+        create_mesh_visual(link_femur, f"femur_{side}.stl",       "femur_navy")
+        create_mesh_visual(link_femur, f"femur_cover_{side}.stl", "femur_navy")
         create_collision_box(link_femur, [femur_len * 0.5, 0.0, 0.0], [0.0, 0.0, 0.0], [0.072, 0.026, 0.024])
 
         # ---------------------------------------------------------
@@ -260,8 +260,8 @@ def build_urdf():
         create_mesh_visual(link_tibia, f"tibia_{side}.stl",       "petg_anthracite")
         create_mesh_visual(link_tibia, f"tibia_cover_{side}.stl", "petg_graphite")
         create_mesh_visual(link_tibia, f"knee_servo_{side}.stl",  "servo_matte")
-        create_mesh_visual(link_tibia, f"tarsus_{side}.stl",      "tarsus_orange")
-        create_mesh_visual(link_tibia, f"tarsus_shoe_{side}.stl", "kufe_cyan")
+        create_mesh_visual(link_tibia, f"tarsus_{side}.stl",      "tarsus_navy")
+        create_mesh_visual(link_tibia, f"tarsus_shoe_{side}.stl", "kufe_dark")
         # Slim structural collision box along Tibia shaft (well clear of Knee & Foot sphere)
         y_blade = -0.0025 if is_right else 0.0025
         create_collision_box(link_tibia, [0.070, y_blade, 0.005], [0.0, 0.0, 0.0], [0.090, 0.016, 0.022])
@@ -284,7 +284,7 @@ def build_urdf():
         vis_f = ET.SubElement(link_foot, "visual")
         ET.SubElement(vis_f, "origin", xyz="0 0 0", rpy="0 0 0")
         ET.SubElement(ET.SubElement(vis_f, "geometry"), "sphere", radius="0.0005")
-        ET.SubElement(vis_f, "material", name="kufe_cyan")
+        ET.SubElement(vis_f, "material", name="kufe_dark")
         create_collision_sphere(link_foot, [0, 0, 0], radius=0.0040)
 
     # Write pretty-formatted URDF XML

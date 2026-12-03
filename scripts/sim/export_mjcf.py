@@ -201,7 +201,7 @@ def build_mjcf(out_path: Path = MJCF_OUT_PATH) -> Path:
             "friction": "1.8 0.005 0.0001",
             "solref": "0.003 1.0",
             "solimp": "0.95 0.99 0.0005",
-            "rgba": "0.14 0.56 0.66 1.0",
+            "rgba": "0.11 0.12 0.14 1.0",
         },
     )
 
@@ -263,10 +263,10 @@ def build_mjcf(out_path: Path = MJCF_OUT_PATH) -> Path:
         ("petg_anthracite",  "0.22 0.24 0.27 1.0", "0.30", "0.3"),
         ("petg_graphite",    "0.15 0.17 0.21 1.0", "0.30", "0.3"),
         ("canopy_iceblue",   "0.82 0.90 0.98 0.45", "0.60", "0.7"),
-        ("coxa_teal",        "0.15 0.65 0.45 1.0", "0.35", "0.4"),
-        ("femur_blue",       "0.12 0.35 0.65 1.0", "0.35", "0.4"),
-        ("tarsus_orange",    "0.92 0.45 0.10 1.0", "0.35", "0.4"),
-        ("kufe_cyan",        "0.14 0.56 0.66 1.0", "0.35", "0.4"),
+        ("coxa_navy",        "0.18 0.22 0.28 1.0", "0.35", "0.4"),
+        ("femur_navy",       "0.18 0.22 0.28 1.0", "0.35", "0.4"),
+        ("tarsus_navy",        "0.18 0.22 0.28 1.0", "0.35", "0.4"),
+        ("kufe_dark",        "0.11 0.12 0.14 1.0", "0.35", "0.4"),
         ("servo_matte",      "0.14 0.15 0.18 1.0", "0.20", "0.2"),
         ("pcb_green",        "0.08 0.52 0.24 1.0", "0.25", "0.3"),
         ("pcb_red",          "0.75 0.15 0.15 1.0", "0.25", "0.3"),
@@ -461,7 +461,7 @@ def build_mjcf(out_path: Path = MJCF_OUT_PATH) -> Path:
                 "range": f"{math.radians(-45.0):.6f} {math.radians(45.0):.6f}",
             },
         )
-        _add_visual_mesh(coxa_body, f"coxa_{side}", "coxa_teal")
+        _add_visual_mesh(coxa_body, f"coxa_{side}", "coxa_navy")
         _add_visual_mesh(coxa_body, f"coxa_servo_{side}", "servo_matte")
         _add_visual_mesh(coxa_body, f"femur_servo_{side}", "servo_matte")
         _add_collision_box(coxa_body, f"col_{leg_id}_coxa", [coxa_len * 0.5, 0.0, 0.0], [0.044, 0.030, 0.030])
@@ -490,8 +490,8 @@ def build_mjcf(out_path: Path = MJCF_OUT_PATH) -> Path:
                 "range": f"{math.radians(-90.0):.6f} {math.radians(90.0):.6f}",
             },
         )
-        _add_visual_mesh(femur_body, f"femur_{side}", "femur_blue")
-        _add_visual_mesh(femur_body, f"femur_cover_{side}", "canopy_iceblue")
+        _add_visual_mesh(femur_body, f"femur_{side}", "femur_navy")
+        _add_visual_mesh(femur_body, f"femur_cover_{side}", "femur_navy")
         _add_collision_box(femur_body, f"col_{leg_id}_femur", [femur_len * 0.5, 0.0, 0.0], [0.072, 0.026, 0.024])
         ET.SubElement(actuator_elem, "position", {"name": f"act_{femur_joint_name}", "joint": femur_joint_name})
 
@@ -520,8 +520,8 @@ def build_mjcf(out_path: Path = MJCF_OUT_PATH) -> Path:
         _add_visual_mesh(tibia_body, f"tibia_{side}", "petg_anthracite")
         _add_visual_mesh(tibia_body, f"tibia_cover_{side}", "petg_graphite")
         _add_visual_mesh(tibia_body, f"knee_servo_{side}", "servo_matte")
-        _add_visual_mesh(tibia_body, f"tarsus_{side}", "tarsus_orange")
-        _add_visual_mesh(tibia_body, f"tarsus_shoe_{side}", "kufe_cyan")
+        _add_visual_mesh(tibia_body, f"tarsus_{side}", "tarsus_navy")
+        _add_visual_mesh(tibia_body, f"tarsus_shoe_{side}", "kufe_dark")
         y_blade = -0.0025 if is_right else 0.0025
         _add_collision_box(tibia_body, f"col_{leg_id}_tibia", [0.070, y_blade, 0.005], [0.090, 0.016, 0.022])
         ET.SubElement(actuator_elem, "position", {"name": f"act_{tibia_joint_name}", "joint": tibia_joint_name})

@@ -17,7 +17,7 @@
       <geom contype="1" conaffinity="2" group="3" condim="3" friction="1.2 0.005 0.0001" rgba="0.80 0.25 0.25 0.25"/>
     </default>
     <default class="foot">
-      <geom contype="1" conaffinity="2" group="2" condim="3" friction="1.8 0.005 0.0001" solref="0.003 1.0" solimp="0.95 0.99 0.0005" rgba="0.14 0.56 0.66 1.0"/>
+      <geom contype="1" conaffinity="2" group="2" condim="3" friction="1.8 0.005 0.0001" solref="0.003 1.0" solimp="0.95 0.99 0.0005" rgba="0.11 0.12 0.14 1.0"/>
     </default>
   </default>
   <asset>
@@ -29,10 +29,10 @@
     <material name="petg_anthracite" rgba="0.22 0.24 0.27 1.0" specular="0.30" shininess="0.3"/>
     <material name="petg_graphite" rgba="0.15 0.17 0.21 1.0" specular="0.30" shininess="0.3"/>
     <material name="canopy_iceblue" rgba="0.82 0.90 0.98 0.45" specular="0.60" shininess="0.7"/>
-    <material name="coxa_teal" rgba="0.15 0.65 0.45 1.0" specular="0.35" shininess="0.4"/>
-    <material name="femur_blue" rgba="0.12 0.35 0.65 1.0" specular="0.35" shininess="0.4"/>
-    <material name="tarsus_orange" rgba="0.92 0.45 0.10 1.0" specular="0.35" shininess="0.4"/>
-    <material name="kufe_cyan" rgba="0.14 0.56 0.66 1.0" specular="0.35" shininess="0.4"/>
+    <material name="coxa_navy" rgba="0.18 0.22 0.28 1.0" specular="0.35" shininess="0.4"/>
+    <material name="femur_navy" rgba="0.18 0.22 0.28 1.0" specular="0.35" shininess="0.4"/>
+    <material name="tarsus_navy" rgba="0.18 0.22 0.28 1.0" specular="0.35" shininess="0.4"/>
+    <material name="kufe_dark" rgba="0.11 0.12 0.14 1.0" specular="0.35" shininess="0.4"/>
     <material name="servo_matte" rgba="0.14 0.15 0.18 1.0" specular="0.20" shininess="0.2"/>
     <material name="pcb_green" rgba="0.08 0.52 0.24 1.0" specular="0.25" shininess="0.3"/>
     <material name="pcb_red" rgba="0.75 0.15 0.15 1.0" specular="0.25" shininess="0.3"/>
@@ -90,15 +90,15 @@
       <body name="link_lf_coxa" pos="0.086000 0.065000 0.017250" euler="0.000000 0.000000 0.785398">
         <inertial pos="0.032000 0.000000 0.004000" mass="0.166223" diaginertia="4.83488610e-05 1.41342904e-04 1.43048767e-04"/>
         <joint name="left_front_coxa" type="hinge" axis="0 0 1" range="-0.785398 0.785398"/>
-        <geom class="visual" type="mesh" mesh="coxa_left" material="coxa_teal"/>
+        <geom class="visual" type="mesh" mesh="coxa_left" material="coxa_navy"/>
         <geom class="visual" type="mesh" mesh="coxa_servo_left" material="servo_matte"/>
         <geom class="visual" type="mesh" mesh="femur_servo_left" material="servo_matte"/>
         <geom name="col_lf_coxa" class="collision" type="box" pos="0.028250 0.000000 0.000000" size="0.022000 0.015000 0.015000"/>
         <body name="link_lf_femur" pos="0.056500 -0.002500 0.000000">
-          <inertial pos="0.050000 0.000000 0.000000" mass="0.063921" diaginertia="4.55999679e-05 1.20535398e-04 1.49530556e-04"/>
+          <inertial pos="0.050000 0.000000 0.000000" mass="0.064279" diaginertia="4.55999679e-05 1.20535398e-04 1.49530556e-04"/>
           <joint name="left_front_femur" type="hinge" axis="0 1 0" range="-1.570796 1.570796"/>
-          <geom class="visual" type="mesh" mesh="femur_left" material="femur_blue"/>
-          <geom class="visual" type="mesh" mesh="femur_cover_left" material="canopy_iceblue"/>
+          <geom class="visual" type="mesh" mesh="femur_left" material="femur_navy"/>
+          <geom class="visual" type="mesh" mesh="femur_cover_left" material="femur_navy"/>
           <geom name="col_lf_femur" class="collision" type="box" pos="0.050000 0.000000 0.000000" size="0.036000 0.013000 0.012000"/>
           <body name="link_lf_tibia" pos="0.100000 0.000000 0.000000">
             <inertial pos="0.052000 0.000000 0.005000" mass="0.123715" diaginertia="4.88329123e-05 1.47615554e-04 1.54592022e-04"/>
@@ -106,8 +106,8 @@
             <geom class="visual" type="mesh" mesh="tibia_left" material="petg_anthracite"/>
             <geom class="visual" type="mesh" mesh="tibia_cover_left" material="petg_graphite"/>
             <geom class="visual" type="mesh" mesh="knee_servo_left" material="servo_matte"/>
-            <geom class="visual" type="mesh" mesh="tarsus_left" material="tarsus_orange"/>
-            <geom class="visual" type="mesh" mesh="tarsus_shoe_left" material="kufe_cyan"/>
+            <geom class="visual" type="mesh" mesh="tarsus_left" material="tarsus_navy"/>
+            <geom class="visual" type="mesh" mesh="tarsus_shoe_left" material="kufe_dark"/>
             <geom name="col_lf_tibia" class="collision" type="box" pos="0.070000 0.002500 0.005000" size="0.045000 0.008000 0.011000"/>
             <body name="link_lf_foot" pos="0.152200 0.002500 0.010450">
               <inertial pos="0 0 0" mass="0.002000" diaginertia="1.0e-06 1.0e-06 1.0e-06"/>
@@ -119,15 +119,15 @@
       <body name="link_lm_coxa" pos="0.000000 0.075000 0.017250" euler="0.000000 0.000000 1.570796">
         <inertial pos="0.032000 0.000000 0.004000" mass="0.166223" diaginertia="4.83488610e-05 1.41342904e-04 1.43048767e-04"/>
         <joint name="left_middle_coxa" type="hinge" axis="0 0 1" range="-0.785398 0.785398"/>
-        <geom class="visual" type="mesh" mesh="coxa_left" material="coxa_teal"/>
+        <geom class="visual" type="mesh" mesh="coxa_left" material="coxa_navy"/>
         <geom class="visual" type="mesh" mesh="coxa_servo_left" material="servo_matte"/>
         <geom class="visual" type="mesh" mesh="femur_servo_left" material="servo_matte"/>
         <geom name="col_lm_coxa" class="collision" type="box" pos="0.028250 0.000000 0.000000" size="0.022000 0.015000 0.015000"/>
         <body name="link_lm_femur" pos="0.056500 -0.002500 0.000000">
-          <inertial pos="0.050000 0.000000 0.000000" mass="0.063921" diaginertia="4.55999679e-05 1.20535398e-04 1.49530556e-04"/>
+          <inertial pos="0.050000 0.000000 0.000000" mass="0.064279" diaginertia="4.55999679e-05 1.20535398e-04 1.49530556e-04"/>
           <joint name="left_middle_femur" type="hinge" axis="0 1 0" range="-1.570796 1.570796"/>
-          <geom class="visual" type="mesh" mesh="femur_left" material="femur_blue"/>
-          <geom class="visual" type="mesh" mesh="femur_cover_left" material="canopy_iceblue"/>
+          <geom class="visual" type="mesh" mesh="femur_left" material="femur_navy"/>
+          <geom class="visual" type="mesh" mesh="femur_cover_left" material="femur_navy"/>
           <geom name="col_lm_femur" class="collision" type="box" pos="0.050000 0.000000 0.000000" size="0.036000 0.013000 0.012000"/>
           <body name="link_lm_tibia" pos="0.100000 0.000000 0.000000">
             <inertial pos="0.052000 0.000000 0.005000" mass="0.123715" diaginertia="4.88329123e-05 1.47615554e-04 1.54592022e-04"/>
@@ -135,8 +135,8 @@
             <geom class="visual" type="mesh" mesh="tibia_left" material="petg_anthracite"/>
             <geom class="visual" type="mesh" mesh="tibia_cover_left" material="petg_graphite"/>
             <geom class="visual" type="mesh" mesh="knee_servo_left" material="servo_matte"/>
-            <geom class="visual" type="mesh" mesh="tarsus_left" material="tarsus_orange"/>
-            <geom class="visual" type="mesh" mesh="tarsus_shoe_left" material="kufe_cyan"/>
+            <geom class="visual" type="mesh" mesh="tarsus_left" material="tarsus_navy"/>
+            <geom class="visual" type="mesh" mesh="tarsus_shoe_left" material="kufe_dark"/>
             <geom name="col_lm_tibia" class="collision" type="box" pos="0.070000 0.002500 0.005000" size="0.045000 0.008000 0.011000"/>
             <body name="link_lm_foot" pos="0.152200 0.002500 0.010450">
               <inertial pos="0 0 0" mass="0.002000" diaginertia="1.0e-06 1.0e-06 1.0e-06"/>
@@ -148,15 +148,15 @@
       <body name="link_lr_coxa" pos="-0.086000 0.065000 0.017250" euler="0.000000 0.000000 2.356194">
         <inertial pos="0.032000 0.000000 0.004000" mass="0.166223" diaginertia="4.83488610e-05 1.41342904e-04 1.43048767e-04"/>
         <joint name="left_rear_coxa" type="hinge" axis="0 0 1" range="-0.785398 0.785398"/>
-        <geom class="visual" type="mesh" mesh="coxa_left" material="coxa_teal"/>
+        <geom class="visual" type="mesh" mesh="coxa_left" material="coxa_navy"/>
         <geom class="visual" type="mesh" mesh="coxa_servo_left" material="servo_matte"/>
         <geom class="visual" type="mesh" mesh="femur_servo_left" material="servo_matte"/>
         <geom name="col_lr_coxa" class="collision" type="box" pos="0.028250 0.000000 0.000000" size="0.022000 0.015000 0.015000"/>
         <body name="link_lr_femur" pos="0.056500 -0.002500 0.000000">
-          <inertial pos="0.050000 0.000000 0.000000" mass="0.063921" diaginertia="4.55999679e-05 1.20535398e-04 1.49530556e-04"/>
+          <inertial pos="0.050000 0.000000 0.000000" mass="0.064279" diaginertia="4.55999679e-05 1.20535398e-04 1.49530556e-04"/>
           <joint name="left_rear_femur" type="hinge" axis="0 1 0" range="-1.570796 1.570796"/>
-          <geom class="visual" type="mesh" mesh="femur_left" material="femur_blue"/>
-          <geom class="visual" type="mesh" mesh="femur_cover_left" material="canopy_iceblue"/>
+          <geom class="visual" type="mesh" mesh="femur_left" material="femur_navy"/>
+          <geom class="visual" type="mesh" mesh="femur_cover_left" material="femur_navy"/>
           <geom name="col_lr_femur" class="collision" type="box" pos="0.050000 0.000000 0.000000" size="0.036000 0.013000 0.012000"/>
           <body name="link_lr_tibia" pos="0.100000 0.000000 0.000000">
             <inertial pos="0.052000 0.000000 0.005000" mass="0.123715" diaginertia="4.88329123e-05 1.47615554e-04 1.54592022e-04"/>
@@ -164,8 +164,8 @@
             <geom class="visual" type="mesh" mesh="tibia_left" material="petg_anthracite"/>
             <geom class="visual" type="mesh" mesh="tibia_cover_left" material="petg_graphite"/>
             <geom class="visual" type="mesh" mesh="knee_servo_left" material="servo_matte"/>
-            <geom class="visual" type="mesh" mesh="tarsus_left" material="tarsus_orange"/>
-            <geom class="visual" type="mesh" mesh="tarsus_shoe_left" material="kufe_cyan"/>
+            <geom class="visual" type="mesh" mesh="tarsus_left" material="tarsus_navy"/>
+            <geom class="visual" type="mesh" mesh="tarsus_shoe_left" material="kufe_dark"/>
             <geom name="col_lr_tibia" class="collision" type="box" pos="0.070000 0.002500 0.005000" size="0.045000 0.008000 0.011000"/>
             <body name="link_lr_foot" pos="0.152200 0.002500 0.010450">
               <inertial pos="0 0 0" mass="0.002000" diaginertia="1.0e-06 1.0e-06 1.0e-06"/>
@@ -177,15 +177,15 @@
       <body name="link_rf_coxa" pos="0.086000 -0.065000 0.017250" euler="0.000000 0.000000 -0.785398">
         <inertial pos="0.032000 0.000000 0.004000" mass="0.166223" diaginertia="4.83488610e-05 1.41342904e-04 1.43048767e-04"/>
         <joint name="right_front_coxa" type="hinge" axis="0 0 1" range="-0.785398 0.785398"/>
-        <geom class="visual" type="mesh" mesh="coxa_right" material="coxa_teal"/>
+        <geom class="visual" type="mesh" mesh="coxa_right" material="coxa_navy"/>
         <geom class="visual" type="mesh" mesh="coxa_servo_right" material="servo_matte"/>
         <geom class="visual" type="mesh" mesh="femur_servo_right" material="servo_matte"/>
         <geom name="col_rf_coxa" class="collision" type="box" pos="0.028250 0.000000 0.000000" size="0.022000 0.015000 0.015000"/>
         <body name="link_rf_femur" pos="0.056500 0.002500 0.000000">
-          <inertial pos="0.050000 0.000000 0.000000" mass="0.063921" diaginertia="4.55999679e-05 1.20535398e-04 1.49530556e-04"/>
+          <inertial pos="0.050000 0.000000 0.000000" mass="0.064279" diaginertia="4.55999679e-05 1.20535398e-04 1.49530556e-04"/>
           <joint name="right_front_femur" type="hinge" axis="0 1 0" range="-1.570796 1.570796"/>
-          <geom class="visual" type="mesh" mesh="femur_right" material="femur_blue"/>
-          <geom class="visual" type="mesh" mesh="femur_cover_right" material="canopy_iceblue"/>
+          <geom class="visual" type="mesh" mesh="femur_right" material="femur_navy"/>
+          <geom class="visual" type="mesh" mesh="femur_cover_right" material="femur_navy"/>
           <geom name="col_rf_femur" class="collision" type="box" pos="0.050000 0.000000 0.000000" size="0.036000 0.013000 0.012000"/>
           <body name="link_rf_tibia" pos="0.100000 0.000000 0.000000">
             <inertial pos="0.052000 0.000000 0.005000" mass="0.123715" diaginertia="4.88329123e-05 1.47615554e-04 1.54592022e-04"/>
@@ -193,8 +193,8 @@
             <geom class="visual" type="mesh" mesh="tibia_right" material="petg_anthracite"/>
             <geom class="visual" type="mesh" mesh="tibia_cover_right" material="petg_graphite"/>
             <geom class="visual" type="mesh" mesh="knee_servo_right" material="servo_matte"/>
-            <geom class="visual" type="mesh" mesh="tarsus_right" material="tarsus_orange"/>
-            <geom class="visual" type="mesh" mesh="tarsus_shoe_right" material="kufe_cyan"/>
+            <geom class="visual" type="mesh" mesh="tarsus_right" material="tarsus_navy"/>
+            <geom class="visual" type="mesh" mesh="tarsus_shoe_right" material="kufe_dark"/>
             <geom name="col_rf_tibia" class="collision" type="box" pos="0.070000 -0.002500 0.005000" size="0.045000 0.008000 0.011000"/>
             <body name="link_rf_foot" pos="0.152200 -0.002500 0.010450">
               <inertial pos="0 0 0" mass="0.002000" diaginertia="1.0e-06 1.0e-06 1.0e-06"/>
@@ -206,15 +206,15 @@
       <body name="link_rm_coxa" pos="0.000000 -0.075000 0.017250" euler="0.000000 0.000000 -1.570796">
         <inertial pos="0.032000 0.000000 0.004000" mass="0.166223" diaginertia="4.83488610e-05 1.41342904e-04 1.43048767e-04"/>
         <joint name="right_middle_coxa" type="hinge" axis="0 0 1" range="-0.785398 0.785398"/>
-        <geom class="visual" type="mesh" mesh="coxa_right" material="coxa_teal"/>
+        <geom class="visual" type="mesh" mesh="coxa_right" material="coxa_navy"/>
         <geom class="visual" type="mesh" mesh="coxa_servo_right" material="servo_matte"/>
         <geom class="visual" type="mesh" mesh="femur_servo_right" material="servo_matte"/>
         <geom name="col_rm_coxa" class="collision" type="box" pos="0.028250 0.000000 0.000000" size="0.022000 0.015000 0.015000"/>
         <body name="link_rm_femur" pos="0.056500 0.002500 0.000000">
-          <inertial pos="0.050000 0.000000 0.000000" mass="0.063921" diaginertia="4.55999679e-05 1.20535398e-04 1.49530556e-04"/>
+          <inertial pos="0.050000 0.000000 0.000000" mass="0.064279" diaginertia="4.55999679e-05 1.20535398e-04 1.49530556e-04"/>
           <joint name="right_middle_femur" type="hinge" axis="0 1 0" range="-1.570796 1.570796"/>
-          <geom class="visual" type="mesh" mesh="femur_right" material="femur_blue"/>
-          <geom class="visual" type="mesh" mesh="femur_cover_right" material="canopy_iceblue"/>
+          <geom class="visual" type="mesh" mesh="femur_right" material="femur_navy"/>
+          <geom class="visual" type="mesh" mesh="femur_cover_right" material="femur_navy"/>
           <geom name="col_rm_femur" class="collision" type="box" pos="0.050000 0.000000 0.000000" size="0.036000 0.013000 0.012000"/>
           <body name="link_rm_tibia" pos="0.100000 0.000000 0.000000">
             <inertial pos="0.052000 0.000000 0.005000" mass="0.123715" diaginertia="4.88329123e-05 1.47615554e-04 1.54592022e-04"/>
@@ -222,8 +222,8 @@
             <geom class="visual" type="mesh" mesh="tibia_right" material="petg_anthracite"/>
             <geom class="visual" type="mesh" mesh="tibia_cover_right" material="petg_graphite"/>
             <geom class="visual" type="mesh" mesh="knee_servo_right" material="servo_matte"/>
-            <geom class="visual" type="mesh" mesh="tarsus_right" material="tarsus_orange"/>
-            <geom class="visual" type="mesh" mesh="tarsus_shoe_right" material="kufe_cyan"/>
+            <geom class="visual" type="mesh" mesh="tarsus_right" material="tarsus_navy"/>
+            <geom class="visual" type="mesh" mesh="tarsus_shoe_right" material="kufe_dark"/>
             <geom name="col_rm_tibia" class="collision" type="box" pos="0.070000 -0.002500 0.005000" size="0.045000 0.008000 0.011000"/>
             <body name="link_rm_foot" pos="0.152200 -0.002500 0.010450">
               <inertial pos="0 0 0" mass="0.002000" diaginertia="1.0e-06 1.0e-06 1.0e-06"/>
@@ -235,15 +235,15 @@
       <body name="link_rr_coxa" pos="-0.086000 -0.065000 0.017250" euler="0.000000 0.000000 -2.356194">
         <inertial pos="0.032000 0.000000 0.004000" mass="0.166223" diaginertia="4.83488610e-05 1.41342904e-04 1.43048767e-04"/>
         <joint name="right_rear_coxa" type="hinge" axis="0 0 1" range="-0.785398 0.785398"/>
-        <geom class="visual" type="mesh" mesh="coxa_right" material="coxa_teal"/>
+        <geom class="visual" type="mesh" mesh="coxa_right" material="coxa_navy"/>
         <geom class="visual" type="mesh" mesh="coxa_servo_right" material="servo_matte"/>
         <geom class="visual" type="mesh" mesh="femur_servo_right" material="servo_matte"/>
         <geom name="col_rr_coxa" class="collision" type="box" pos="0.028250 0.000000 0.000000" size="0.022000 0.015000 0.015000"/>
         <body name="link_rr_femur" pos="0.056500 0.002500 0.000000">
-          <inertial pos="0.050000 0.000000 0.000000" mass="0.063921" diaginertia="4.55999679e-05 1.20535398e-04 1.49530556e-04"/>
+          <inertial pos="0.050000 0.000000 0.000000" mass="0.064279" diaginertia="4.55999679e-05 1.20535398e-04 1.49530556e-04"/>
           <joint name="right_rear_femur" type="hinge" axis="0 1 0" range="-1.570796 1.570796"/>
-          <geom class="visual" type="mesh" mesh="femur_right" material="femur_blue"/>
-          <geom class="visual" type="mesh" mesh="femur_cover_right" material="canopy_iceblue"/>
+          <geom class="visual" type="mesh" mesh="femur_right" material="femur_navy"/>
+          <geom class="visual" type="mesh" mesh="femur_cover_right" material="femur_navy"/>
           <geom name="col_rr_femur" class="collision" type="box" pos="0.050000 0.000000 0.000000" size="0.036000 0.013000 0.012000"/>
           <body name="link_rr_tibia" pos="0.100000 0.000000 0.000000">
             <inertial pos="0.052000 0.000000 0.005000" mass="0.123715" diaginertia="4.88329123e-05 1.47615554e-04 1.54592022e-04"/>
@@ -251,8 +251,8 @@
             <geom class="visual" type="mesh" mesh="tibia_right" material="petg_anthracite"/>
             <geom class="visual" type="mesh" mesh="tibia_cover_right" material="petg_graphite"/>
             <geom class="visual" type="mesh" mesh="knee_servo_right" material="servo_matte"/>
-            <geom class="visual" type="mesh" mesh="tarsus_right" material="tarsus_orange"/>
-            <geom class="visual" type="mesh" mesh="tarsus_shoe_right" material="kufe_cyan"/>
+            <geom class="visual" type="mesh" mesh="tarsus_right" material="tarsus_navy"/>
+            <geom class="visual" type="mesh" mesh="tarsus_shoe_right" material="kufe_dark"/>
             <geom name="col_rr_tibia" class="collision" type="box" pos="0.070000 -0.002500 0.005000" size="0.045000 0.008000 0.011000"/>
             <body name="link_rr_foot" pos="0.152200 -0.002500 0.010450">
               <inertial pos="0 0 0" mass="0.002000" diaginertia="1.0e-06 1.0e-06 1.0e-06"/>

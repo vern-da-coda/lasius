@@ -12,17 +12,17 @@
   <material name="canopy_iceblue">
     <color rgba="0.82 0.90 0.98 0.45"/>
   </material>
-  <material name="coxa_teal">
-    <color rgba="0.15 0.65 0.45 1.0"/>
+  <material name="coxa_navy">
+    <color rgba="0.18 0.22 0.28 1.0"/>
   </material>
-  <material name="femur_blue">
-    <color rgba="0.12 0.35 0.65 1.0"/>
+  <material name="femur_navy">
+    <color rgba="0.18 0.22 0.28 1.0"/>
   </material>
-  <material name="tarsus_orange">
-    <color rgba="0.92 0.45 0.10 1.0"/>
+  <material name="tarsus_navy">
+    <color rgba="0.18 0.22 0.28 1.0"/>
   </material>
-  <material name="kufe_cyan">
-    <color rgba="0.14 0.56 0.66 1.0"/>
+  <material name="kufe_dark">
+    <color rgba="0.11 0.12 0.14 1.0"/>
   </material>
   <material name="servo_matte">
     <color rgba="0.14 0.15 0.18 1.0"/>
@@ -138,7 +138,7 @@
       <geometry>
         <mesh filename="meshes/coxa_left.stl" scale="1 1 1"/>
       </geometry>
-      <material name="coxa_teal"/>
+      <material name="coxa_navy"/>
     </visual>
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0"/>
@@ -172,7 +172,7 @@
   <link name="link_lf_femur">
     <inertial>
       <origin xyz="0.050000 0.000000 0.000000" rpy="0 0 0"/>
-      <mass value="0.063921"/>
+      <mass value="0.064279"/>
       <inertia ixx="4.55999679e-05" iyy="1.20535398e-04" izz="1.49530556e-04" ixy="0.00000000e+00" ixz="0.00000000e+00" iyz="0.00000000e+00"/>
     </inertial>
     <visual>
@@ -180,14 +180,14 @@
       <geometry>
         <mesh filename="meshes/femur_left.stl" scale="1 1 1"/>
       </geometry>
-      <material name="femur_blue"/>
+      <material name="femur_navy"/>
     </visual>
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0"/>
       <geometry>
         <mesh filename="meshes/femur_cover_left.stl" scale="1 1 1"/>
       </geometry>
-      <material name="canopy_iceblue"/>
+      <material name="femur_navy"/>
     </visual>
     <collision>
       <origin xyz="0.050000 0.000000 0.000000" rpy="0.000000 0.000000 0.000000"/>
@@ -236,14 +236,14 @@
       <geometry>
         <mesh filename="meshes/tarsus_left.stl" scale="1 1 1"/>
       </geometry>
-      <material name="tarsus_orange"/>
+      <material name="tarsus_navy"/>
     </visual>
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0"/>
       <geometry>
         <mesh filename="meshes/tarsus_shoe_left.stl" scale="1 1 1"/>
       </geometry>
-      <material name="kufe_cyan"/>
+      <material name="kufe_dark"/>
     </visual>
     <collision>
       <origin xyz="0.070000 0.002500 0.005000" rpy="0.000000 0.000000 0.000000"/>
@@ -268,7 +268,7 @@
       <geometry>
         <sphere radius="0.0005"/>
       </geometry>
-      <material name="kufe_cyan"/>
+      <material name="kufe_dark"/>
     </visual>
     <collision>
       <origin xyz="0.000000 0.000000 0.000000" rpy="0 0 0"/>
@@ -296,7 +296,7 @@
       <geometry>
         <mesh filename="meshes/coxa_left.stl" scale="1 1 1"/>
       </geometry>
-      <material name="coxa_teal"/>
+      <material name="coxa_navy"/>
     </visual>
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0"/>
@@ -330,7 +330,7 @@
   <link name="link_lm_femur">
     <inertial>
       <origin xyz="0.050000 0.000000 0.000000" rpy="0 0 0"/>
-      <mass value="0.063921"/>
+      <mass value="0.064279"/>
       <inertia ixx="4.55999679e-05" iyy="1.20535398e-04" izz="1.49530556e-04" ixy="0.00000000e+00" ixz="0.00000000e+00" iyz="0.00000000e+00"/>
     </inertial>
     <visual>
@@ -338,14 +338,14 @@
       <geometry>
         <mesh filename="meshes/femur_left.stl" scale="1 1 1"/>
       </geometry>
-      <material name="femur_blue"/>
+      <material name="femur_navy"/>
     </visual>
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0"/>
       <geometry>
         <mesh filename="meshes/femur_cover_left.stl" scale="1 1 1"/>
       </geometry>
-      <material name="canopy_iceblue"/>
+      <material name="femur_navy"/>
     </visual>
     <collision>
       <origin xyz="0.050000 0.000000 0.000000" rpy="0.000000 0.000000 0.000000"/>
@@ -394,14 +394,14 @@
       <geometry>
         <mesh filename="meshes/tarsus_left.stl" scale="1 1 1"/>
       </geometry>
-      <material name="tarsus_orange"/>
+      <material name="tarsus_navy"/>
     </visual>
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0"/>
       <geometry>
         <mesh filename="meshes/tarsus_shoe_left.stl" scale="1 1 1"/>
       </geometry>
-      <material name="kufe_cyan"/>
+      <material name="kufe_dark"/>
     </visual>
     <collision>
       <origin xyz="0.070000 0.002500 0.005000" rpy="0.000000 0.000000 0.000000"/>
@@ -426,7 +426,7 @@
       <geometry>
         <sphere radius="0.0005"/>
       </geometry>
-      <material name="kufe_cyan"/>
+      <material name="kufe_dark"/>
     </visual>
     <collision>
       <origin xyz="0.000000 0.000000 0.000000" rpy="0 0 0"/>
@@ -454,7 +454,7 @@
       <geometry>
         <mesh filename="meshes/coxa_left.stl" scale="1 1 1"/>
       </geometry>
-      <material name="coxa_teal"/>
+      <material name="coxa_navy"/>
     </visual>
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0"/>
@@ -488,7 +488,7 @@
   <link name="link_lr_femur">
     <inertial>
       <origin xyz="0.050000 0.000000 0.000000" rpy="0 0 0"/>
-      <mass value="0.063921"/>
+      <mass value="0.064279"/>
       <inertia ixx="4.55999679e-05" iyy="1.20535398e-04" izz="1.49530556e-04" ixy="0.00000000e+00" ixz="0.00000000e+00" iyz="0.00000000e+00"/>
     </inertial>
     <visual>
@@ -496,14 +496,14 @@
       <geometry>
         <mesh filename="meshes/femur_left.stl" scale="1 1 1"/>
       </geometry>
-      <material name="femur_blue"/>
+      <material name="femur_navy"/>
     </visual>
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0"/>
       <geometry>
         <mesh filename="meshes/femur_cover_left.stl" scale="1 1 1"/>
       </geometry>
-      <material name="canopy_iceblue"/>
+      <material name="femur_navy"/>
     </visual>
     <collision>
       <origin xyz="0.050000 0.000000 0.000000" rpy="0.000000 0.000000 0.000000"/>
@@ -552,14 +552,14 @@
       <geometry>
         <mesh filename="meshes/tarsus_left.stl" scale="1 1 1"/>
       </geometry>
-      <material name="tarsus_orange"/>
+      <material name="tarsus_navy"/>
     </visual>
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0"/>
       <geometry>
         <mesh filename="meshes/tarsus_shoe_left.stl" scale="1 1 1"/>
       </geometry>
-      <material name="kufe_cyan"/>
+      <material name="kufe_dark"/>
     </visual>
     <collision>
       <origin xyz="0.070000 0.002500 0.005000" rpy="0.000000 0.000000 0.000000"/>
@@ -584,7 +584,7 @@
       <geometry>
         <sphere radius="0.0005"/>
       </geometry>
-      <material name="kufe_cyan"/>
+      <material name="kufe_dark"/>
     </visual>
     <collision>
       <origin xyz="0.000000 0.000000 0.000000" rpy="0 0 0"/>
@@ -612,7 +612,7 @@
       <geometry>
         <mesh filename="meshes/coxa_right.stl" scale="1 1 1"/>
       </geometry>
-      <material name="coxa_teal"/>
+      <material name="coxa_navy"/>
     </visual>
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0"/>
@@ -646,7 +646,7 @@
   <link name="link_rf_femur">
     <inertial>
       <origin xyz="0.050000 0.000000 0.000000" rpy="0 0 0"/>
-      <mass value="0.063921"/>
+      <mass value="0.064279"/>
       <inertia ixx="4.55999679e-05" iyy="1.20535398e-04" izz="1.49530556e-04" ixy="0.00000000e+00" ixz="0.00000000e+00" iyz="0.00000000e+00"/>
     </inertial>
     <visual>
@@ -654,14 +654,14 @@
       <geometry>
         <mesh filename="meshes/femur_right.stl" scale="1 1 1"/>
       </geometry>
-      <material name="femur_blue"/>
+      <material name="femur_navy"/>
     </visual>
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0"/>
       <geometry>
         <mesh filename="meshes/femur_cover_right.stl" scale="1 1 1"/>
       </geometry>
-      <material name="canopy_iceblue"/>
+      <material name="femur_navy"/>
     </visual>
     <collision>
       <origin xyz="0.050000 0.000000 0.000000" rpy="0.000000 0.000000 0.000000"/>
@@ -710,14 +710,14 @@
       <geometry>
         <mesh filename="meshes/tarsus_right.stl" scale="1 1 1"/>
       </geometry>
-      <material name="tarsus_orange"/>
+      <material name="tarsus_navy"/>
     </visual>
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0"/>
       <geometry>
         <mesh filename="meshes/tarsus_shoe_right.stl" scale="1 1 1"/>
       </geometry>
-      <material name="kufe_cyan"/>
+      <material name="kufe_dark"/>
     </visual>
     <collision>
       <origin xyz="0.070000 -0.002500 0.005000" rpy="0.000000 0.000000 0.000000"/>
@@ -742,7 +742,7 @@
       <geometry>
         <sphere radius="0.0005"/>
       </geometry>
-      <material name="kufe_cyan"/>
+      <material name="kufe_dark"/>
     </visual>
     <collision>
       <origin xyz="0.000000 0.000000 0.000000" rpy="0 0 0"/>
@@ -770,7 +770,7 @@
       <geometry>
         <mesh filename="meshes/coxa_right.stl" scale="1 1 1"/>
       </geometry>
-      <material name="coxa_teal"/>
+      <material name="coxa_navy"/>
     </visual>
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0"/>
@@ -804,7 +804,7 @@
   <link name="link_rm_femur">
     <inertial>
       <origin xyz="0.050000 0.000000 0.000000" rpy="0 0 0"/>
-      <mass value="0.063921"/>
+      <mass value="0.064279"/>
       <inertia ixx="4.55999679e-05" iyy="1.20535398e-04" izz="1.49530556e-04" ixy="0.00000000e+00" ixz="0.00000000e+00" iyz="0.00000000e+00"/>
     </inertial>
     <visual>
@@ -812,14 +812,14 @@
       <geometry>
         <mesh filename="meshes/femur_right.stl" scale="1 1 1"/>
       </geometry>
-      <material name="femur_blue"/>
+      <material name="femur_navy"/>
     </visual>
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0"/>
       <geometry>
         <mesh filename="meshes/femur_cover_right.stl" scale="1 1 1"/>
       </geometry>
-      <material name="canopy_iceblue"/>
+      <material name="femur_navy"/>
     </visual>
     <collision>
       <origin xyz="0.050000 0.000000 0.000000" rpy="0.000000 0.000000 0.000000"/>
@@ -868,14 +868,14 @@
       <geometry>
         <mesh filename="meshes/tarsus_right.stl" scale="1 1 1"/>
       </geometry>
-      <material name="tarsus_orange"/>
+      <material name="tarsus_navy"/>
     </visual>
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0"/>
       <geometry>
         <mesh filename="meshes/tarsus_shoe_right.stl" scale="1 1 1"/>
       </geometry>
-      <material name="kufe_cyan"/>
+      <material name="kufe_dark"/>
     </visual>
     <collision>
       <origin xyz="0.070000 -0.002500 0.005000" rpy="0.000000 0.000000 0.000000"/>
@@ -900,7 +900,7 @@
       <geometry>
         <sphere radius="0.0005"/>
       </geometry>
-      <material name="kufe_cyan"/>
+      <material name="kufe_dark"/>
     </visual>
     <collision>
       <origin xyz="0.000000 0.000000 0.000000" rpy="0 0 0"/>
@@ -928,7 +928,7 @@
       <geometry>
         <mesh filename="meshes/coxa_right.stl" scale="1 1 1"/>
       </geometry>
-      <material name="coxa_teal"/>
+      <material name="coxa_navy"/>
     </visual>
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0"/>
@@ -962,7 +962,7 @@
   <link name="link_rr_femur">
     <inertial>
       <origin xyz="0.050000 0.000000 0.000000" rpy="0 0 0"/>
-      <mass value="0.063921"/>
+      <mass value="0.064279"/>
       <inertia ixx="4.55999679e-05" iyy="1.20535398e-04" izz="1.49530556e-04" ixy="0.00000000e+00" ixz="0.00000000e+00" iyz="0.00000000e+00"/>
     </inertial>
     <visual>
@@ -970,14 +970,14 @@
       <geometry>
         <mesh filename="meshes/femur_right.stl" scale="1 1 1"/>
       </geometry>
-      <material name="femur_blue"/>
+      <material name="femur_navy"/>
     </visual>
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0"/>
       <geometry>
         <mesh filename="meshes/femur_cover_right.stl" scale="1 1 1"/>
       </geometry>
-      <material name="canopy_iceblue"/>
+      <material name="femur_navy"/>
     </visual>
     <collision>
       <origin xyz="0.050000 0.000000 0.000000" rpy="0.000000 0.000000 0.000000"/>
@@ -1026,14 +1026,14 @@
       <geometry>
         <mesh filename="meshes/tarsus_right.stl" scale="1 1 1"/>
       </geometry>
-      <material name="tarsus_orange"/>
+      <material name="tarsus_navy"/>
     </visual>
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0"/>
       <geometry>
         <mesh filename="meshes/tarsus_shoe_right.stl" scale="1 1 1"/>
       </geometry>
-      <material name="kufe_cyan"/>
+      <material name="kufe_dark"/>
     </visual>
     <collision>
       <origin xyz="0.070000 -0.002500 0.005000" rpy="0.000000 0.000000 0.000000"/>
@@ -1058,7 +1058,7 @@
       <geometry>
         <sphere radius="0.0005"/>
       </geometry>
-      <material name="kufe_cyan"/>
+      <material name="kufe_dark"/>
     </visual>
     <collision>
       <origin xyz="0.000000 0.000000 0.000000" rpy="0 0 0"/>
