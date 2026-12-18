@@ -45,9 +45,9 @@ if DO_EXPORT:
     os.makedirs(export_step_parts, exist_ok=True)
     os.makedirs(export_stl_parts, exist_ok=True)
 
-# Colors (Style Guide §6)
-COLOR_CFRP = (0.20, 0.22, 0.25)        # Anthracite / Carbon PETG body
-COLOR_COVER = (0.15, 0.15, 0.18)       # Graphite service cover
+# Colors (Style Guide §6 — unified Navy leg family matching Coxa & Femur!)
+COLOR_CFRP = (0.18, 0.22, 0.28)        # Navy PETG body (matches Coxa, Femur & Tarsus)
+COLOR_COVER = (0.18, 0.22, 0.28)       # Navy PETG service cover (matches Femur_Cover)
 COLOR_SERVO = (0.12, 0.12, 0.12)       # Matte black servo
 COLOR_ORANGE = (0.18, 0.22, 0.28)      # Navy tarsus lever (PETG, canopy family)
 COLOR_SWITCH = (0.15, 0.15, 0.15)      # Matte black switch

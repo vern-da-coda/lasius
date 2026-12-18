@@ -48,6 +48,25 @@ W_STRUT = 2.50    # mm (uniform perpendicular 45-deg strut width across all Coxa
 R_FILLET = 1.40   # mm (fillet radius at all truss corners)
 DX_45 = W_STRUT * math.sqrt(2.0)  # 3.5355 mm (delta along X/Z for exact 45-deg parallel lines)
 
+# Integrated Support-Free Bionic Cable Retention Clips (-z_c / -Y_leg Unified Wire Flank)
+# Both clips keep R_pivot < 45.0 mm (Chassis_Core yaw arc) and align 100% coaxially with cable travel:
+#   - Clip #1 (Bridge Lower Cheek, s_clean_f): flat on y_c=0.00 bed, tangent to S-curve (32.33°)
+#   - Clip #2 (Rear Cage Lower Rail, z_c=-4.15): flat on y_c=0.05 bed, coaxial with +x_c (-X_leg) -> exits
+#     near the Coxa pivot (R=17.6 mm, Z_body=8.0 mm) into a free 3D S-/U-loop up to the Chassis Inter-Leg Bay!
+COXA_CLIP1_X_SURF = 41.55
+COXA_CLIP1_Z_SURF = -9.325
+COXA_CLIP1_ANG_DEG = math.degrees(2.0 * math.atan2(5.175, 17.85))  # 32.33° exact S-curve inflection tangent
+COXA_CLIP1_W = 6.80
+COXA_CLIP1_W_TIP = 3.60
+COXA_CLIP1_R_IN = 3.40
+COXA_CLIP1_WALL = 2.20
+
+COXA_CLIP2_X = 71.00
+COXA_CLIP2_W = 6.80
+COXA_CLIP2_W_TIP = 3.60
+COXA_CLIP2_R_IN = 3.90
+COXA_CLIP2_WALL = 2.20
+
 
 def make_filleted_polygon_2d(pts, r_list):
     """
@@ -394,6 +413,29 @@ def build_coxa_bracket_v2_shape():
     plug_shelf_top = Part.makeBox(57.40 - 52.40, 12.45 - 5.00, 15.50 - 11.50, App.Vector(52.40, 5.00, 11.50))
     core = core.fuse(plug_shelf_top)
 
+    # Heal Legacy v1 Wrong-Side (+z_c / +Y_leg) Coxa Cable Exit Cutout + Obsolete Offset Screw Bores:
+    # In v1, the Coxa servo cable exited toward +z_c (+Y_leg, horn side), opposite to v2's unified
+    # -z_c (-Y_leg) wire flank. We solidify the +z_c bulkhead seamlessly (matching the exact 45° bevel
+    # (57.40, 20.15) -> (59.40, 22.15) of the upper bulkhead) and open a 100% support-free 45° chevron
+    # cable exit arch on the unified -z_c (-Y_leg) flank in Step 4 instead!
+    plug_posz_face = Part.Face(Part.makePolygon([
+        App.Vector(57.40, 13.00, 0.0),
+        App.Vector(66.50, 13.00, 0.0),
+        App.Vector(66.50, 22.15, 0.0),
+        App.Vector(59.40, 22.15, 0.0),
+        App.Vector(57.40, 20.15, 0.0),
+        App.Vector(57.40, 13.00, 0.0),
+    ]))
+    plug_posz = extrude_face_xz(plug_posz_face, 3.85, 9.15)  # y_c in [3.85, 13.00] (solid floor to upper wall)
+    # Also heal upper sliver (y_c in [8.20, 10.00]) of legacy grommet-tip pocket around Femur M3_3 boss
+    # and obsolete v1 offset Coxa servo pilot holes (x_c = 60.55, y_c in [13.50, 31.00]) before v2 re-bore
+    plug_grom_top = Part.makeBox(57.40 - 52.40, 10.00 - 8.20, 12.00 - 7.50, App.Vector(52.40, 8.20, 7.50))
+    # Plug legacy v1 rear-lower Femur M3 through-bore behind z_c = 8.50 so the entire Femur screw block
+    # (x_c in [49.80, 57.40], y_c in [8.20, 25.50]) is 100% solid full-depth PETG behind the M3x10 screw tip (z_c = 9.10)!
+    plug_fem_m3_back = Part.makeCylinder(1.75, 9.00, App.Vector(53.70, 10.25, -0.20))
+    plug_v1_screws = Part.makeBox(63.20 - 58.80, 31.00 - 13.50, 16.00 - 2.00, App.Vector(58.80, 13.50, 2.00))
+    core = core.fuse(plug_posz).fuse(plug_grom_top).fuse(plug_fem_m3_back).fuse(plug_v1_screws)
+
     # -------------------------------------------------------------
     # 0b. Front-Bottom Nose Corner: Update Middle Core (Y in [5.0, 25.5]) from R = 2.0 to R = 4.50 mm
     # -------------------------------------------------------------
@@ -566,28 +608,64 @@ def build_coxa_bracket_v2_shape():
     # -------------------------------------------------------------
     # 3. Clean Re-Bore of Femur Servo Mounting Screws (4x M3 Pilot Ø2.80 mm)
     #    Aligned 1:1 with Torcster NR-645 flange holes (X = 5.20 & 53.70, Y = 10.25 & 20.25)
+    #    Note: Rear-lower hole (53.70, 10.25) is a clean blind bore from z_c = 8.00..20.00
+    #    (M3x10 screw tip ends at z_c = 9.10 -> +1.10 mm reserve) so it never breaks into the
+    #    -z_c Coxa cable exit arch (z_c <= 7.50)!
     # -------------------------------------------------------------
     for fx in (5.20, 53.70):
         for fy in (10.25, 20.25):
-            shape = shape.cut(Part.makeCylinder(1.40, 20.00, App.Vector(fx, fy, 0.00)))
+            if fx == 53.70 and fy == 10.25:
+                shape = shape.cut(Part.makeCylinder(1.40, 11.50, App.Vector(fx, fy, 8.50)))
+            else:
+                shape = shape.cut(Part.makeCylinder(1.40, 20.00, App.Vector(fx, fy, 0.00)))
 
     # -------------------------------------------------------------
-    # 4. Coxa Servo Pocket Clearance & Pivot Axis M4 Countersink
+    # 4. Coxa Servo Pocket Clearance, Unified -z_c (-Y_leg) Cable Exit Arch & Pivot Axis M4 Countersink
     # -------------------------------------------------------------
     # A. Lower Coxa servo ear mounting shelf by 0.75 mm to Y = 30.90 mm so Coxa_Servo
     #    at Y = 42.75 mm sits with its horn at Y = 51.25 mm (Z_world = 53.25 mm,
     #    0.05 mm below Body_Top at Z_world = 53.30 mm -> zero collision!)
     servo_ear_recess = Part.makeBox(56.00, 5.00, 21.00, App.Vector(58.00, 30.90, -1.50))
     # B. Clear Coxa servo body pocket (X in [65.50, 106.40], Z in [-1.15, 19.15], Y in [3.85, 32.00])
-    #    plus wire grommet relief at X in [58.50, 66.00], Z in [5.40, 12.60], Y in [3.85, 12.00]
     servo_body_clear = Part.makeBox(40.90, 28.15, 20.30, App.Vector(65.50, 3.85, -1.15))
-    servo_wire_clear = Part.makeBox(7.50, 8.15, 7.20, App.Vector(58.50, 3.85, 5.40))
-    shape = shape.cut(servo_ear_recess).cut(servo_body_clear).cut(servo_wire_clear)
+
+    # B2. Compact Flat-Topped -z_c (-Y_leg) Coxa Servo Cable Exit Portal (Clean Step-Free Rectangle!)
+    #     - Preserves 100% of the Femur_Servo_Screw_M3_3 mounting block (x_c in [49.80, 57.40] stays
+    #       completely solid on -z_c, full material around lower Femur servo screw at (53.70, 10.25)!).
+    #     - Clean, step-free rectangular opening across x_c in [57.40, 65.50], y_c in [3.85, 10.50]
+    #       (6.65 mm clear height flush with pocket floor y_c = 3.85 all the way to the Femur servo
+    #       block at x_c = 57.40; leaves 3.85 mm solid floor above y_c = 0.00 bed!).
+    #     - Grommet tip sleeve (x_c in [52.40, 58.70], y_c in [5.00, 8.20], z_c in [5.50, 11.50]):
+    #       clears rigid CAD grommet tip (5.45..7.45) while staying 0.65 mm below Femur M3_3 bore (8.85)
+    #       and leaving z_c in [0.00, 5.50] 100% solid!
+    exit_slot_face = make_filleted_polygon_2d([
+        App.Vector(57.40,  3.85, 0.0),
+        App.Vector(65.50,  3.85, 0.0),
+        App.Vector(65.50, 10.50, 0.0),
+        App.Vector(57.40, 10.50, 0.0),
+    ], [0.0, 0.0, 1.00, 1.00])
+    cable_exit_main = exit_slot_face.extrude(App.Vector(0.0, 0.0, 18.00))
+    cable_exit_main.translate(App.Vector(0.0, 0.0, -5.00))  # z_c in [-5.00, +13.00]
+
+    grommet_tip_clear = Part.makeBox(6.60, 3.20, 6.00, App.Vector(52.40, 5.00, 5.50))  # y in [5.0, 8.2], z in [5.5, 11.5]
+    # Cable-safe 0.45 mm x 45° outer mouth chamfer on -z_c = -4.15 exit rim
+    cable_exit_mouth_chamfer = make_truss_chamfer_xy(exit_slot_face, -4.15, -1.0, c=0.45)
+
+    shape = (
+        shape.cut(servo_ear_recess)
+        .cut(servo_body_clear)
+        .cut(cable_exit_main)
+        .cut(grommet_tip_clear)
+        .cut(cable_exit_mouth_chamfer)
+    )
 
     # Re-drill 4x Coxa servo mounting screw holes (M3 Pilot Ø2.80 mm, aligned 1:1 with NR-645 X = 61.70 & 110.20, Z = 4.00 & 14.00!)
+    # Front pair (x_c = 61.70) starts at y_c = 18.00 (6.55 mm deeper than M3x10 screw tip at 24.55,
+    # keeping 7.50 mm of solid PETG above the flat cable exit roof at y_c = 10.50!).
     for sx_c in (61.70, 110.20):
+        y_bore_start = 18.00 if sx_c == 61.70 else 15.00
         for sz_c in (4.00, 14.00):
-            shape = shape.cut(Part.makeCylinder(1.40, 20.00, App.Vector(sx_c, 15.00, sz_c), App.Vector(0, 1, 0)))
+            shape = shape.cut(Part.makeCylinder(1.40, 35.00 - y_bore_start, App.Vector(sx_c, y_bore_start, sz_c), App.Vector(0, 1, 0)))
 
     # C. Coxa Pivot Axis (X = 74.70, Z = 9.00):
     #    - Coaxial M4 through-bore (D = 4.10 mm, R = 2.05 mm)
@@ -715,11 +793,7 @@ def build_coxa_bracket_v2_shape():
                                    App.Vector(0, 0, 1))
         shape = shape.cut(box_tc.cut(cyl_tc))
 
-    # Station 3: Integrated Micro-Zip-Tie Saddle on Coxa Bridge Flank (for 2.5 mm cable ties)
-    # Positioned cleanly inside solid bulkhead (X = 60.5 / 63.5, Z = 17.8..20.6) so it never bites the X=59.4 corner!
-    s_coxa1 = Part.makeBox(1.30, 8.0, 2.80, App.Vector(60.5, -1.0, 17.8))
-    s_coxa2 = Part.makeBox(1.30, 8.0, 2.80, App.Vector(63.5, -1.0, 17.8))
-    shape = shape.cut(s_coxa1).cut(s_coxa2)
+    # (Legacy v1 +z_c zip-tie saddle s_coxa1/s_coxa2 removed: all v2 wiring runs on the unified -z_c flank!)
 
     # Clean splitters before rear perimeter fillet/chamfer so edges are unsegmented
     shape = shape.removeSplitter()
@@ -916,6 +990,149 @@ def build_coxa_bracket_v2_shape():
     # 11. Fuse Bionic Dorsal Claw / Sickle Crest (Tibia-matched morphology + structural T-spine stiffening!)
     dorsal_crest = build_bionic_dorsal_sickle_crest()
     shape = shape.fuse(dorsal_crest)
+
+    # 12. Fuse 2x Integrated Support-Free BIONIC CLAW CABLE TALONS along -z_c (-Y_leg Wire Flank)
+    #     Directly transfers the Lasius v2 dorsal sickle-claw DNA (`e_dorsal` sweeping B-spline spine,
+    #     tapered raptor-beak tip `e_horn_nose`, concave U-throat `e_throat`, symmetric axial width taper
+    #     from sturdy bed root to sleek claw tip, and verified 0.60-0.70 mm x 45° faceted chitin chamfers!)
+    def make_coxa_bionic_talon_clip(width_base, width_tip, r_in, wall, y_bed, y_anchor_top, anchor_depth):
+        """
+        Build a sculpted, axially-tapered bionic raptor-claw cable talon in local (u=outward normal, v=y_c, w=cable axis).
+        Sits flat on v = y_bed (0° overhang!), tapers symmetrically in width from `width_base` at the bed to
+        `width_tip` at the curved raptor beak (positive pyramidal draft -> 100% support-free!), with smooth
+        B-spline sickle curvature (min radius > 1.2 mm) and verified 0.60-0.70 mm x 45° faceted silhouette chamfers!
+        """
+        u_gap = 0.15
+        u_ctr = u_gap + r_in
+        u_in = u_gap + 2.0 * r_in
+        u_out = u_in + wall
+        v_floor = y_bed + 2.00
+        v_ctr = v_floor + r_in
+
+        # Sweeping 14°-tilted raptor-claw beak nose (R = 0.90 mm -> allows crisp 0.60-0.65 mm faceted chamfers!)
+        r_tip = 0.90
+        u_tc = u_in - 1.50
+        v_tc = v_ctr + r_in + 0.70
+        u_heel = u_out - 2.65
+        a_tip = math.radians(14.0)
+        ca, sa = math.cos(a_tip), math.sin(a_tip)
+
+        p_root_bot  = App.Vector(-anchor_depth, y_bed, 0.0)
+        p_heel      = App.Vector(u_heel,        y_bed, 0.0)
+        p_horn_top  = App.Vector(u_tc - r_tip * sa, v_tc + r_tip * ca, 0.0)
+        p_horn_tip  = App.Vector(u_tc - r_tip * ca, v_tc - r_tip * sa, 0.0)
+        p_horn_bot  = App.Vector(u_tc + r_tip * sa, v_tc - r_tip * ca, 0.0)
+        v_ci = min(v_ctr, y_anchor_top)
+        u_ci = u_ctr - math.sqrt(max(0.0, r_in * r_in - (v_ctr - v_ci) ** 2))
+        p_cradle_o  = App.Vector(u_in,          v_ctr, 0.0)
+        p_cradle_b  = App.Vector(u_ctr,         v_floor, 0.0)
+        p_cradle_i  = App.Vector(u_ci,          v_ci,  0.0)
+        p_root_top  = App.Vector(-anchor_depth, y_anchor_top, 0.0)
+        p_wall_top  = App.Vector(u_gap,         y_anchor_top, 0.0)
+
+        # 1. Flat bed heel + smooth sweeping outer sickle spine (`e_dorsal`, strictly >= y_bed!)
+        e_bed = Part.makeLine(p_root_bot, p_heel)
+        e_dorsal = make_bspline_interp_xy([
+            (p_heel.x,      p_heel.y),
+            (u_heel + 1.05, y_bed + 0.50),
+            (u_out - 0.15,  y_bed + 2.05),
+            (u_out + 0.35,  v_ctr - 0.05),
+            (u_out - 0.20,  v_ctr + 0.80 * r_in),
+            (u_in + 0.45,   v_tc + r_tip + 0.45),
+            (p_horn_top.x,  p_horn_top.y),
+        ])
+
+        # 2. Smoothly rounded raptor-beak nose (`e_horn_nose`)
+        e_horn_nose = Part.Arc(p_horn_top, p_horn_tip, p_horn_bot).toShape()
+
+        # 3. Concave bionic hook throat curving smoothly into exact circular wire cradle
+        e_throat = make_bspline_interp_xy([
+            (p_horn_bot.x, p_horn_bot.y),
+            (u_in - 0.35,  v_ctr + 0.55 * r_in),
+            (p_cradle_o.x, p_cradle_o.y),
+        ])
+        e_cradle = Part.Arc(p_cradle_o, p_cradle_b, p_cradle_i).toShape()
+        if y_anchor_top > v_ctr + 0.05:
+            e_inner_ret = [Part.makeLine(p_cradle_i, p_wall_top), Part.makeLine(p_wall_top, p_root_top)]
+        else:
+            e_inner_ret = [Part.makeLine(p_cradle_i, p_root_top)]
+        e_back = Part.makeLine(p_root_top, p_root_bot)
+
+        talon_wire = Part.Wire([e_bed, e_dorsal, e_horn_nose, e_throat, e_cradle] + e_inner_ret + [e_back])
+        talon = Part.Face(talon_wire).extrude(App.Vector(0.0, 0.0, width_base))
+
+        # 4. Symmetric inward axial raptor-claw taper (wide organic root -> sleek curved talon tip, ~8° positive draft!)
+        #    Right-hand rule around +X: +ang_tap tilts +Y toward +Z (inward from z=0); -ang_tap tilts +Y toward -Z!
+        v_top = v_tc + r_tip + 0.60
+        ang_tap = math.degrees(math.atan(0.5 * (width_base - width_tip) / (v_top - y_bed)))
+        cut_l = Part.makeBox(40.0, 40.0, 20.0, App.Vector(-10.0, y_bed - 5.0, -20.0))
+        cut_l.rotate(App.Vector(0.0, y_bed - 0.5, 0.0), App.Vector(1.0, 0.0, 0.0), +ang_tap)
+        cut_r = Part.makeBox(40.0, 40.0, 20.0, App.Vector(-10.0, y_bed - 5.0, width_base))
+        cut_r.rotate(App.Vector(0.0, y_bed - 0.5, width_base), App.Vector(1.0, 0.0, 0.0), -ang_tap)
+        talon = talon.cut(cut_l).cut(cut_r)
+
+        # 5. Signature Lasius 0.60-0.70 mm x 45° faceted silhouette chamfers around BOTH complete tapered flank loops!
+        flank_faces = [
+            fa for fa in talon.Faces
+            if "Plane" in str(type(fa.Surface)) and abs(fa.normalAt(0, 0).z) > 0.90
+        ]
+        all_flank_e = [e for fa in flank_faces for e in fa.Edges]
+        ch_applied = 0.0
+        for c_val in (0.70, 0.65, 0.60, 0.55, 0.50):
+            try:
+                cand = talon.makeChamfer(c_val, all_flank_e)
+                if cand.isValid() and len(cand.Solids) == 1:
+                    talon = cand
+                    ch_applied = c_val
+                    break
+            except Exception:
+                pass
+        assert ch_applied > 0.0, "Coxa bionic talon silhouette chamfer failed!"
+        return talon.removeSplitter(), ch_applied
+
+    # 12a. Coxa Bionic Talon #1 — Bridge Lower Cheek (s_clean_f, flat on y_c = 0.00, tangent to S-curve!)
+    clip1_local, ch_c1 = make_coxa_bionic_talon_clip(
+        width_base=COXA_CLIP1_W,
+        width_tip=COXA_CLIP1_W_TIP,
+        r_in=COXA_CLIP1_R_IN,
+        wall=COXA_CLIP1_WALL,
+        y_bed=0.00,
+        y_anchor_top=5.00,
+        anchor_depth=1.40,
+    )
+    ang1 = math.radians(COXA_CLIP1_ANG_DEG)
+    tx1, tz1 = math.cos(ang1), math.sin(ang1)    # S-curve tangent (+x_c, +z_c)
+    nx1, nz1 = math.sin(ang1), -math.cos(ang1)   # Outward normal (+x_c, -z_c)
+    ox1 = COXA_CLIP1_X_SURF - 0.5 * COXA_CLIP1_W * tx1
+    oz1 = COXA_CLIP1_Z_SURF - 0.5 * COXA_CLIP1_W * tz1
+    mat1 = App.Matrix()
+    mat1.A11, mat1.A12, mat1.A13, mat1.A14 = nx1, 0.0, tx1, ox1
+    mat1.A21, mat1.A22, mat1.A23, mat1.A24 = 0.0, 1.0, 0.0, 0.0
+    mat1.A31, mat1.A32, mat1.A33, mat1.A34 = nz1, 0.0, tz1, oz1
+    clip1 = clip1_local.transformGeometry(mat1)
+    shape = shape.fuse(clip1)
+
+    # 12b. Coxa Bionic Talon #2 — Rear Cage Lower Rail (z_c = -4.15, flat on y_c = 0.05, clears Tier-1 A-Truss!)
+    clip2_local, ch_c2 = make_coxa_bionic_talon_clip(
+        width_base=COXA_CLIP2_W,
+        width_tip=COXA_CLIP2_W_TIP,
+        r_in=COXA_CLIP2_R_IN,
+        wall=COXA_CLIP2_WALL,
+        y_bed=0.05,
+        y_anchor_top=5.35,
+        anchor_depth=1.95,
+    )
+    # Map (u -> -z_c from -4.15, v -> y_c, w -> x_c from COXA_CLIP2_X - 0.5*W)
+    mat2 = App.Matrix()
+    mat2.A11, mat2.A12, mat2.A13, mat2.A14 =  0.0, 0.0, 1.0, COXA_CLIP2_X - 0.5 * COXA_CLIP2_W
+    mat2.A21, mat2.A22, mat2.A23, mat2.A24 =  0.0, 1.0, 0.0, 0.0
+    mat2.A31, mat2.A32, mat2.A33, mat2.A34 = -1.0, 0.0, 0.0, -4.15
+    clip2 = clip2_local.transformGeometry(mat2)
+    shape = shape.fuse(clip2)
+    print(
+        f"  Added 2x support-free Tapered BIONIC CLAW Cable Talons along Coxa -z_c (-Y_leg) flank "
+        f"(chamfers: #1={ch_c1:.2f} mm, #2={ch_c2:.2f} mm; Clip #3 removed for free Inter-Leg Bay S-loop)."
+    )
 
     cand_clean = shape.removeSplitter()
     if cand_clean.isValid() and len(cand_clean.Solids) == 1 and abs(cand_clean.Volume - shape.Volume) < 1.0:

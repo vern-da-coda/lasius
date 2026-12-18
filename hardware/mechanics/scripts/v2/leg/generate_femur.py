@@ -16,8 +16,9 @@ Generate Lasius Hexapod Bionic Lightweight Monolithic Femur v2.1 (Variant A: "Sk
 - Encapsulated dust-sealed ADS1115 16-bit ADC chamber (32.0 x 23.0 mm, t_seal >= 1.60 mm)
   with identical Option C support cradles & centering pins (PCB at X=50, Y=2.5, Z=-4.80)
 - Matching slim monolithic draped cover (`femur_cover.FCStd`) with 4x Ruthex M2 inserts
-- Integrated dual 12.0 x 6.5 mm stadium cable tunnels with R = 1.50 mm chafe-prevention
-  mouth fillets and micro zip-tie saddles.
+- Ventral underside ADS1115 cable port (16.0 x 6.2 mm, 0.80 mm 45° chafe-prevention mouth
+  chamfers) + 2x directly-printed XY-plane bionic C-Clips along the -Z belly (eliminates
+  both shear-prone U-throat tunnels -> 100% solid U-shoulders & zero hip shearing).
 """
 
 import math
@@ -55,8 +56,24 @@ WAIST_HALF_W = 14.30      # 28.60 mm central capsule width (Y in [-11.80, +16.80
 CHAMBER_X_MIN = 34.00
 CHAMBER_X_MAX = 66.00
 CHAMBER_HALF_Y = 11.50    # 23.00 mm inner chamber width (ADS1115 PCB = 17.0 mm -> +3.0 mm/side)
-CHAMBER_Z_FLOOR = -8.00   # 3.20 mm clearance under Z = -4.80 mm PCB; >= 2.60 mm solid bottom chord
+CHAMBER_Z_FLOOR = -8.00   # Reference lower bay height (Option AB opens floor below Z = +2.00 for bottom service!)
+Z_PCB_BOT = 4.50          # Option 1a: Blue PCB top at Z = +6.10 mm (0.50 mm below cover lip), header facing DOWN (-Z)!
 LID_Z_FLOOR = 8.00        # >= 2.60 mm solid top chord rim
+BELLY_Z_SEAT = -8.10      # Option AB flush ventral cover rebate (exact mirror of top LID_Z_FLOOR -> 0.0 mm flange bulge!)
+
+# Option AB Hybrid Ventral Service Bay & Flush Stealth Belly Cover w/ Slim Central Cable Spine!
+# - Opens the underside of the ADS1115 lower chamber for direct bottom access to both downward 4-pin plugs
+#   while carrying the raised PCB on 100% support-free 45° side-wall cantilever brackets (+4.3 g weight saved!).
+# - Flush curved `femur_belly_cover.FCStd` (4x M2x6, exact mirror of top Femur_Cover) keeps 70% of the belly
+#   at 0.0 mm protrusion (original hourglass silhouette) with ONLY a narrow faceted central cable tunnel spine!
+# Knee-Drop Vertical-Bore Bionic Talon on Face108 (-Y Knee S-Curve Shoulder, flat-on-bed tapered raptor claw!)
+# Sits flush on Femur's Y = -28.00 print bed (0° overhang, zero protrusion beyond rear cheek) with bore along Z_fem
+# capturing all 6 Knee wires (Tibia_PWM 3x + Tibia_Pot 1x + Foot_Switch 2x) straight into Femur_Belly_Cover (+X)!
+KNEE_DROP_CLIP_W_Z = 7.40
+KNEE_DROP_CLIP_W_TIP = 3.80
+KNEE_DROP_CLIP_R_IN = 3.00
+KNEE_DROP_CLIP_WALL = 2.20
+KNEE_DROP_CLIP_X_WALL = 68.50
 
 SCREW_COORDS = [
     (31.8, Y_MID - 10.6),
@@ -69,6 +86,14 @@ PIN_COORDS = [
     (39.90, Y_MID + 5.30),
     (60.10, Y_MID + 5.30),
 ]
+
+
+def make_bspline_interp_xy(pts_2d, periodic=False):
+    """Construct a smooth G2-continuous B-Spline edge in the XY plane (Lasius claw DNA)."""
+    vecs = [App.Vector(p[0], p[1], 0.0) for p in pts_2d]
+    bs = Part.BSplineCurve()
+    bs.interpolate(vecs, PeriodicFlag=periodic)
+    return bs.toShape()
 
 
 def make_filleted_polygon_2d(pts, r_list):
@@ -375,17 +400,39 @@ def build_femur_shapes():
     base_solid = base_solid.cut(make_truss_chamfer_xz(f_cap_rel, y_seal_r - 1.20, -1.0, c=0.55))
 
     # =========================================================================
-    # 7. Frozen Pivot Hub Bores (2x Ø8.0 mm), Horn Pockets & 684ZZ Bearing Seats
+    # 7. Frozen Pivot Hub Bores (2x Ø8.0 mm), Radial U-Slot Horn Pockets & 684ZZ Bearing Seats
     # =========================================================================
     for px in (0.0, 100.0):
         hub_front = Part.makeCylinder(4.00, 20.0, App.Vector(px, 20.0, 0.0), App.Vector(0.0, 1.0, 0.0))
+        r_horn = 12.65
+        h_pkt = Y_FRONT_HORN_SEAT - Y_FRONT_IN + 0.50
         horn_pocket = Part.makeCylinder(
-            12.65,
-            Y_FRONT_HORN_SEAT - Y_FRONT_IN,
-            App.Vector(px, Y_FRONT_IN, 0.0),
+            r_horn,
+            h_pkt,
+            App.Vector(px, Y_FRONT_IN - 0.50, 0.0),
             App.Vector(0.0, 1.0, 0.0),
         )
-        base_solid = base_solid.cut(hub_front).cut(horn_pocket)
+        # Radial U-slot slide-in extension (-X at Hip px=0, +X at Knee px=100) + 0.50 mm funnel lead-in:
+        # Allows pre-assembled Coxa+Servo+Horn / Tibia+Servo+Horn to slide straight radially into Femur
+        # with 0.000 mm^3 collision and zero PETG cheek prying, while keeping the outer 3.70 mm cheek
+        # plate (Y in [29.30, 33.00]) and all 4x M2 horn bolt seats 360° solid!
+        sgn_out = -1.0 if px < 50.0 else +1.0
+        u_poly = [
+            App.Vector(px,                      -r_horn,        0.0),
+            App.Vector(px + sgn_out * 9.00,     -r_horn,        0.0),
+            App.Vector(px + sgn_out * 11.50,    -(r_horn + 0.50), 0.0),
+            App.Vector(px + sgn_out * 22.00,    -(r_horn + 0.50), 0.0),
+            App.Vector(px + sgn_out * 22.00,    +(r_horn + 0.50), 0.0),
+            App.Vector(px + sgn_out * 11.50,    +(r_horn + 0.50), 0.0),
+            App.Vector(px + sgn_out * 9.00,     +r_horn,        0.0),
+            App.Vector(px,                      +r_horn,        0.0),
+        ]
+        if sgn_out < 0:
+            u_poly.reverse()
+        u_poly.append(u_poly[0])
+        u_face = Part.Face(Part.makePolygon(u_poly))
+        horn_u_slot = extrude_face_xz(u_face, Y_FRONT_IN - 0.50, h_pkt)
+        base_solid = base_solid.cut(hub_front).cut(horn_pocket.fuse(horn_u_slot))
 
         for dx, dz in [(8.0, 0.0), (-8.0, 0.0), (0.0, 8.0), (0.0, -8.0)]:
             horn_cyl = Part.makeCylinder(1.00, 20.0, App.Vector(px + dx, 20.0, dz), App.Vector(0.0, 1.0, 0.0))
@@ -408,77 +455,202 @@ def build_femur_shapes():
         base_solid = base_solid.cut(rear_lip_bore).cut(rear_bearing_seat).cut(spot_rear)
 
     # =========================================================================
-    # 8. Encapsulated Slim ADS1115 Chamber, Cover Rebate & Option C Pins
+    # 8. Open-Bottom Service ADS1115 Chamber, Top & Bottom Cover Rebates & Support-Free Side Brackets
     # =========================================================================
     lid_prism = make_rounded_rect_z(
         29.2, 70.8, Y_MID - 13.6, Y_MID + 13.6, 3.6, LID_Z_FLOOR, 20.0
     )
+    belly_rebate = make_rounded_rect_z(
+        29.2, 70.8, Y_MID - 13.6, Y_MID + 13.6, 3.6, -20.0, BELLY_Z_SEAT
+    )
+    # Full through-chamber pocket (open from bottom service cover Z = -8.10 up to top service cover Z = +8.00!)
     chamber_pocket = make_rounded_rect_z(
         CHAMBER_X_MIN,
         CHAMBER_X_MAX,
         Y_MID - CHAMBER_HALF_Y,
         Y_MID + CHAMBER_HALF_Y,
         3.2,
-        CHAMBER_Z_FLOOR,
+        -20.0,
         20.0,
     )
-    base_solid = base_solid.cut(lid_prism).cut(chamber_pocket)
+    base_solid = base_solid.cut(lid_prism).cut(belly_rebate).cut(chamber_pocket)
 
-    # Option C Support Cradles & Vertical Centering Pins (PCB at Z = -4.80 mm)
-    z_pcb_bot = -4.80
-    cradle_h = z_pcb_bot - CHAMBER_Z_FLOOR  # 3.20 mm
-    cradle_1 = Part.makeBox(6.5, 8.0, cradle_h, App.Vector(36.0, Y_MID + 0.5, CHAMBER_Z_FLOOR))
-    cradle_2 = Part.makeBox(6.5, 8.0, cradle_h, App.Vector(57.5, Y_MID + 0.5, CHAMBER_Z_FLOOR))
-    base_solid = base_solid.fuse(cradle_1).fuse(cradle_2)
-
+    # Option 1a + AB Support-Free 45° Side-Wall Cantilever Brackets for Raised ADS1115 PCB (Z = +4.50..+6.10 mm)
+    # - In Femur's +Y print orientation (flat on Y=-28.0), the X=34/66 chamber end walls stand vertically!
+    # - Each boss (Y=+7.80, Z=+2.50..+4.50) rises via an exact 45° diagonal corbel directly off the vertical
+    #   X=34/66 end walls (Y=+1.90 -> +7.80 -> 0° overhang / 100% support-free!) AND ties into the +Y=+14.00
+    #   chamber wall, leaving the ENTIRE lower bay below Z=+2.00 100% open for bottom ADS1115 plug service!
+    z_brk_bot = 2.50
+    brk_h = Z_PCB_BOT - z_brk_bot  # 2.00 mm sturdy shelf
     for px_pin, py_pin in PIN_COORDS:
-        c_pin = Part.makeCylinder(1.075, 2.20, App.Vector(px_pin, py_pin, z_pcb_bot))
-        c_tip = Part.makeCone(1.075, 0.72, 0.40, App.Vector(px_pin, py_pin, z_pcb_bot + 2.20))
-        base_solid = base_solid.fuse(c_pin).fuse(c_tip)
-
-    # 4x blind Ruthex M2 heat-set insert pockets (Ø3.20 x 4.30 mm) + Ø2.10 mm screw tip clearance bore
-    for sx, sy in SCREW_COORDS:
-        m2_ruthex = Part.makeCylinder(1.60, 4.40, App.Vector(sx, sy, LID_Z_FLOOR - 4.30))
-        m2_clear = Part.makeCylinder(1.05, 5.60, App.Vector(sx, sy, LID_Z_FLOOR - 5.50))
-        base_solid = base_solid.cut(m2_ruthex).cut(m2_clear)
-
-    # =========================================================================
-    # 9. Integrated Cable Channels (12.0 x 6.5 mm Stadium Ducts) & Zip-Tie Saddles
-    # =========================================================================
-    def make_cable_tunnel_x(x_start, x_end, y_center, z_center, width_y=12.0, height_z=6.5):
-        r = 0.5 * height_z
-        dy_half = 0.5 * width_y - r
-        box = Part.makeBox(
-            x_end - x_start,
-            2.0 * dy_half,
-            height_z,
-            App.Vector(x_start, y_center - dy_half, z_center - r),
+        boss = Part.makeCylinder(2.75, brk_h, App.Vector(px_pin, py_pin, z_brk_bot))
+        web_y = Part.makeBox(
+            2.60, (Y_MID + CHAMBER_HALF_Y + 0.50) - py_pin, brk_h,
+            App.Vector(px_pin - 1.30, py_pin, z_brk_bot),
         )
-        c1 = Part.makeCylinder(r, x_end - x_start, App.Vector(x_start, y_center - dy_half, z_center), App.Vector(1, 0, 0))
-        c2 = Part.makeCylinder(r, x_end - x_start, App.Vector(x_start, y_center + dy_half, z_center), App.Vector(1, 0, 0))
-        return box.fuse(c1).fuse(c2)
+        # 45° support-free corbel to nearest vertical end wall (X=34.0 or X=66.0 -> +Y build rises at exact 45°!)
+        if px_pin < 50.0:
+            x_wall = CHAMBER_X_MIN - 0.50  # 33.50 (sunk 0.50 mm into X=34 wall)
+            dx_c = (px_pin + 1.30) - CHAMBER_X_MIN  # 7.20 mm -> starts at Y = py_pin - dx_c = +0.60 (> -0.60!)
+            corb_pts = [
+                App.Vector(x_wall,        py_pin - dx_c, z_brk_bot),
+                App.Vector(CHAMBER_X_MIN, py_pin - dx_c, z_brk_bot),
+                App.Vector(px_pin + 1.30, py_pin,        z_brk_bot),
+                App.Vector(x_wall,        py_pin,        z_brk_bot),
+            ]
+        else:
+            x_wall = CHAMBER_X_MAX + 0.50  # 66.50
+            dx_c = CHAMBER_X_MAX - (px_pin - 1.30)
+            corb_pts = [
+                App.Vector(CHAMBER_X_MAX, py_pin - dx_c, z_brk_bot),
+                App.Vector(x_wall,        py_pin - dx_c, z_brk_bot),
+                App.Vector(x_wall,        py_pin,        z_brk_bot),
+                App.Vector(px_pin - 1.30, py_pin,        z_brk_bot),
+            ]
+        corbel = Part.Face(Part.makePolygon(corb_pts + [corb_pts[0]])).extrude(App.Vector(0.0, 0.0, brk_h))
+        c_pin = Part.makeCylinder(1.075, 2.20, App.Vector(px_pin, py_pin, Z_PCB_BOT))
+        c_tip = Part.makeCone(1.075, 0.72, 0.40, App.Vector(px_pin, py_pin, Z_PCB_BOT + 2.20))
+        base_solid = base_solid.fuse(boss).fuse(web_y).fuse(corbel).fuse(c_pin).fuse(c_tip)
 
-    tunnel_l = make_cable_tunnel_x(25.0, 35.5, Y_MID, -1.0)
-    tunnel_r = make_cable_tunnel_x(64.5, 75.0, Y_MID, -1.0)
-    base_solid = base_solid.cut(tunnel_l).cut(tunnel_r)
+    # Wall-anchored anti-tilt -Y corner shelves (Z = +2.00..+4.50, sit directly on -Y=-9.0 floor during +Y printing,
+    # +0.38 mm clear of downward 10-pin header & plugs -> full open bay below Z=+2.00!)
+    rest_l = Part.makeBox(3.30, 5.20, Z_PCB_BOT - 2.00, App.Vector(33.60, -9.40, 2.00))
+    rest_r = Part.makeBox(3.30, 5.20, Z_PCB_BOT - 2.00, App.Vector(63.10, -9.40, 2.00))
+    base_solid = base_solid.fuse(rest_l).fuse(rest_r)
 
-    # R = 1.50 mm chafe-prevention mouth fillets on all 4 cable tunnel openings
-    mouth_xs = (26.00, CHAMBER_X_MIN, CHAMBER_X_MAX, 74.00)
-    tunnel_mouth_edges = []
-    for e in base_solid.Edges:
-        bb = e.BoundBox
-        if abs(bb.XMax - bb.XMin) < 0.05 and any(abs(bb.XMin - mx) < 0.08 for mx in mouth_xs):
-            if bb.YMin >= Y_MID - 6.20 and bb.YMax <= Y_MID + 6.20 and bb.ZMin >= -4.40 and bb.ZMax <= 2.40:
-                tunnel_mouth_edges.append(e)
-    print(f"  Applying R = 1.50 mm chafe-prevention fillets to {len(tunnel_mouth_edges)} cable tunnel mouth edges...")
-    assert len(tunnel_mouth_edges) >= 16, f"Expected >= 16 tunnel mouth edges, got {len(tunnel_mouth_edges)}"
-    filleted = base_solid.makeFillet(1.50, tunnel_mouth_edges)
-    assert filleted.isValid() and len(filleted.Solids) == 1, "Cable tunnel mouth fillet produced invalid solid!"
-    base_solid = filleted
+    # 8x blind Ruthex M2 heat-set insert pockets (4x Top from LID_Z_FLOOR=+8.00, 4x Bottom from BELLY_Z_SEAT=-8.10;
+    # +5.10 mm solid PETG pillar between top M2 tip bore Z=+2.50 and bottom M2 tip bore Z=-2.60!)
+    for sx, sy in SCREW_COORDS:
+        m2_ruthex_top = Part.makeCylinder(1.60, 4.40, App.Vector(sx, sy, LID_Z_FLOOR - 4.30))
+        m2_clear_top = Part.makeCylinder(1.05, 5.60, App.Vector(sx, sy, LID_Z_FLOOR - 5.50))
+        m2_ruthex_bot = Part.makeCylinder(1.60, 4.40, App.Vector(sx, sy, BELLY_Z_SEAT - 0.10))
+        m2_clear_bot = Part.makeCylinder(1.05, 5.60, App.Vector(sx, sy, BELLY_Z_SEAT - 0.10))
+        base_solid = base_solid.cut(m2_ruthex_top).cut(m2_clear_top).cut(m2_ruthex_bot).cut(m2_clear_bot)
 
-    # Station 2: Micro zip-tie saddles centered in bulkhead tunnel floors (for 2.5 mm cable ties)
-    for sx in (28.0, 30.5, 68.2, 70.7):
-        base_solid = base_solid.cut(Part.makeBox(1.30, 2.80, 10.0, App.Vector(sx, Y_MID - 1.40, -10.0)))
+    # Shallow chafe-free ventral cable exit relief arches (2.25 mm high -> Z = -9.30 mm, W = 6.40 mm at Y = +0.20)
+    # across the 3.20 mm lower rebate lips at Hip (X=26.0..29.2) & Knee (X=70.8..74.0) so the 6 mm & 4 mm braided
+    # sleeves glide coaxially out of Femur_Belly_Cover's central cable spine (Z = -14.70..-9.30 -> 5.40 mm clear!)
+    # while preserving >= 20.8 mm tall solid U-throat structural bridges!
+    y_ex_ctr, w_ex, z_ex_top = 0.20, 6.40, -9.30
+    for x_ex1, x_ex2 in [(25.0, 29.8), (70.2, 75.0)]:
+        ex_pts = [
+            App.Vector(x_ex1, y_ex_ctr - 0.5 * w_ex, -15.00),
+            App.Vector(x_ex1, y_ex_ctr + 0.5 * w_ex, -15.00),
+            App.Vector(x_ex1, y_ex_ctr + 0.5 * w_ex, z_ex_top - 1.20),
+            App.Vector(x_ex1, y_ex_ctr + 0.5 * w_ex - 1.20, z_ex_top),
+            App.Vector(x_ex1, y_ex_ctr - 0.5 * w_ex + 1.20, z_ex_top),
+            App.Vector(x_ex1, y_ex_ctr - 0.5 * w_ex, z_ex_top - 1.20),
+        ]
+        ex_cut = Part.Face(Part.makePolygon(ex_pts + [ex_pts[0]])).extrude(App.Vector(x_ex2 - x_ex1, 0.0, 0.0))
+        base_solid = base_solid.cut(ex_cut)
+
+    # =========================================================================
+    # 9. Face108 Tapered BIONIC CLAW Flat-on-Bed Vertical-Bore Knee-Drop Talon
+    # =========================================================================
+    # 9c. Tapered BIONIC CLAW Flat-on-Bed Vertical-Bore Knee-Drop Talon on Face108 (Knee -Y S-Curve Shoulder!)
+    #     Sweeping raptor-sickle silhouette + symmetric Z-width taper (7.40 -> 3.80 mm) + verified 0.65 mm x 45°
+    #     faceted bevels — sits 100% flat on Y = -28.00 (0° overhang, zero supports, zero protrusion beyond rear cheek!)
+    def make_face108_bionic_talon():
+        w_base = KNEE_DROP_CLIP_W_Z
+        w_tip = KNEE_DROP_CLIP_W_TIP
+        r_in = KNEE_DROP_CLIP_R_IN
+        wall = KNEE_DROP_CLIP_WALL
+        x_w = KNEE_DROP_CLIP_X_WALL  # 68.50 (Face108 lower vertical tangent)
+        u_gap = 0.15
+        x_in_r = x_w - u_gap         # 68.35
+        x_ctr = x_in_r - r_in        # 65.35
+        x_in_l = x_ctr - r_in        # 62.35
+        x_out_l = x_in_l - wall      # 60.15
+        y_bed = Y_REAR_OUT           # -28.00
+        y_floor = y_bed + 2.00       # -26.00
+        y_ctr = y_floor + r_in       # -23.00
+        x_anc_far = 77.50            # Blends flush into Y=-28 cheek (X>=76.5), 1.60 mm clear of truss (79.10)
+        x_anc_mid = 70.50            # 3.50 mm inside solid knee shoulder (inner U-throat starts X=74.0)
+
+        r_tip = 0.90
+        x_heel = x_out_l + 2.65
+        x_tc = x_in_l + 1.45
+        y_tc = y_ctr + r_in + 0.70
+        a_tip = math.radians(14.0)
+        ca, sa = math.cos(a_tip), math.sin(a_tip)
+
+        p_anc_b     = App.Vector(x_anc_far, y_bed,  0.0)
+        p_anc_t1    = App.Vector(x_anc_far, -22.50, 0.0)
+        p_anc_t2    = App.Vector(x_anc_mid, -22.50, 0.0)
+        p_anc_t3    = App.Vector(x_anc_mid, -19.90, 0.0)
+        p_wall_r    = App.Vector(x_in_r,    -19.90, 0.0)
+        p_cradle_r  = App.Vector(x_in_r,    y_ctr,  0.0)
+        p_cradle_b  = App.Vector(x_ctr,     y_floor, 0.0)
+        p_cradle_l  = App.Vector(x_in_l,    y_ctr,  0.0)
+        p_horn_bot  = App.Vector(x_tc - r_tip * sa, y_tc - r_tip * ca, 0.0)
+        p_horn_tip  = App.Vector(x_tc + r_tip * ca, y_tc - r_tip * sa, 0.0)
+        p_horn_top  = App.Vector(x_tc + r_tip * sa, y_tc + r_tip * ca, 0.0)
+        p_heel      = App.Vector(x_heel,    y_bed,  0.0)
+
+        e_bed = Part.makeLine(p_heel, p_anc_b)
+        e_anc1 = Part.makeLine(p_anc_b, p_anc_t1)
+        e_anc2 = Part.makeLine(p_anc_t1, p_anc_t2)
+        e_anc3 = Part.makeLine(p_anc_t2, p_anc_t3)
+        e_anc4 = Part.makeLine(p_anc_t3, p_wall_r)
+        e_wall_d = Part.makeLine(p_wall_r, p_cradle_r)
+        e_cradle = Part.Arc(p_cradle_r, p_cradle_b, p_cradle_l).toShape()
+        e_throat = make_bspline_interp_xy([
+            (p_cradle_l.x, p_cradle_l.y),
+            (x_in_l + 0.35, y_ctr + 0.55 * r_in),
+            (p_horn_bot.x, p_horn_bot.y),
+        ])
+        e_horn_nose = Part.Arc(p_horn_bot, p_horn_tip, p_horn_top).toShape()
+        e_dorsal = make_bspline_interp_xy([
+            (p_horn_top.x,  p_horn_top.y),
+            (x_in_l - 0.40, y_tc + r_tip + 0.45),
+            (x_out_l + 0.20, y_ctr + 0.80 * r_in),
+            (x_out_l - 0.35, y_ctr - 0.05),
+            (x_out_l + 0.15, y_bed + 2.05),
+            (x_heel - 1.05, y_bed + 0.50),
+            (p_heel.x,      p_heel.y),
+        ])
+
+        talon_face = Part.Face(Part.Wire([
+            e_bed, e_anc1, e_anc2, e_anc3, e_anc4, e_wall_d,
+            e_cradle, e_throat, e_horn_nose, e_dorsal,
+        ]))
+        if talon_face.normalAt(0, 0).z < 0:
+            talon_face.reverse()
+        clip = talon_face.extrude(App.Vector(0.0, 0.0, w_base))
+
+        # Symmetric inward Z-width taper from wide bed base (7.40 mm) to sleek raptor beak (3.80 mm), ~9° positive draft!
+        y_top = y_tc + r_tip + 0.60
+        ang_tap = math.degrees(math.atan(0.5 * (w_base - w_tip) / (y_top - y_bed)))
+        cut_l = Part.makeBox(40.0, 40.0, 20.0, App.Vector(50.0, y_bed - 5.0, -20.0))
+        cut_l.rotate(App.Vector(65.0, y_bed - 0.5, 0.0), App.Vector(1.0, 0.0, 0.0), +ang_tap)
+        cut_r = Part.makeBox(40.0, 40.0, 20.0, App.Vector(50.0, y_bed - 5.0, w_base))
+        cut_r.rotate(App.Vector(65.0, y_bed - 0.5, w_base), App.Vector(1.0, 0.0, 0.0), -ang_tap)
+        clip = clip.cut(cut_l).cut(cut_r)
+
+        # Signature Lasius 0.65 mm x 45° faceted silhouette chamfers on BOTH complete tapered flank loops!
+        flank_f = [fa for fa in clip.Faces if "Plane" in str(type(fa.Surface)) and abs(fa.normalAt(0, 0).z) > 0.90]
+        ax_e = [e for fa in flank_f for e in fa.Edges]
+        ch_k = 0.0
+        for c_val in (0.70, 0.65, 0.60, 0.55, 0.50):
+            try:
+                cand_ax = clip.makeChamfer(c_val, ax_e)
+                if cand_ax.isValid() and len(cand_ax.Solids) == 1:
+                    clip = cand_ax
+                    ch_k = c_val
+                    break
+            except Exception:
+                pass
+        assert ch_k > 0.0, "Femur Face108 bionic talon chamfer failed!"
+
+        clip.translate(App.Vector(0.0, 0.0, -0.5 * w_base))
+        return clip.removeSplitter(), ch_k
+
+    f108_sol, ch_f108 = make_face108_bionic_talon()
+    base_solid = base_solid.fuse(f108_sol)
+    print(
+        f"  Added Option AB open-bottom ADS1115 service bay (Z_seat={BELLY_Z_SEAT:.2f}, 45° side-wall PCB brackets, "
+        f"8x Ruthex M2) + 1x Face108 Tapered Bionic Talon (chamfer={ch_f108:.2f} mm)."
+    )
 
     base_solid = base_solid.removeSplitter()
     assert base_solid.isValid() and len(base_solid.Solids) == 1, "Femur_Body solid invalid!"

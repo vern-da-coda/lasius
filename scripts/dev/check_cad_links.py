@@ -24,6 +24,7 @@ assembly_files = [
     os.path.join(models_dir, "custom/v2/subassemblies/leg_right_assembly.FCStd"),
     os.path.join(models_dir, "custom/v2/body_assembly.FCStd"),
     os.path.join(models_dir, "custom/v2/lasius_assembly.FCStd"),
+    os.path.join(models_dir, "custom/v2/lasius_wiring_assembly.FCStd"),
     os.path.join(models_dir, "custom/v2/tooling/desk_stand/desk_stand_assembly.FCStd"),
     os.path.join(models_dir, "custom/v2/tooling/desk_stand/desk_stand_low_assembly.FCStd"),
     os.path.join(models_dir, "custom/v2/tooling/desk_stand/desk_stand_docked_assembly.FCStd"),

@@ -42,6 +42,7 @@ doc.saveAs(fcstd_path)
 # Open source master documents
 doc_femur = App.openDocument(f"{parts_femur_dir}/femur.FCStd")
 doc_cover = App.openDocument(f"{parts_femur_dir}/femur_cover.FCStd")
+doc_belly = App.openDocument(f"{parts_femur_dir}/femur_belly_cover.FCStd")
 doc_ads = App.openDocument(f"{cots_dir}/ads1115_board.FCStd")
 doc_ins_m2 = App.openDocument(f"{cots_dir}/insert_m2_ruthex.FCStd")
 doc_scr_m2 = App.openDocument(f"{cots_dir}/screw_m2_countersunk.FCStd")
@@ -88,13 +89,17 @@ COLOR_ADC_BLUE = (0.04, 0.38, 0.88)        # Adafruit Signal Blue PCB
 # 1. Femur bone structure
 make_link("Femur_Body", "1. Femur Monolithic Housing (PETG)", doc_femur.Femur_Body, color=COLOR_FEMUR_BODY)
 
-# 2. Encapsulated COTS ADC board clamped in internal chamber
-# Sits at X=50.00, Y=2.50 (Y_mid), Z=-4.80 mm
-p_ads = App.Placement(App.Vector(50.00, 2.50, -4.80), App.Rotation())
+# 2. Encapsulated COTS ADC board clamped in internal chamber (Option 1a)
+# Sits high at X=50.00, Y=2.50 (Y_mid), Z=+4.50 mm (blue component side UP under viewing windows,
+# 10-pin header facing DOWN into the open 12.50 mm lower plug bay directly above the Ventral Port!)
+p_ads = App.Placement(App.Vector(50.00, 2.50, 4.50), App.Rotation())
 make_link("ADS1115_Board", "2. Encapsulated Leg ADC (ADS1115 0x48)", doc_ads.ADS1115_Board, placement=p_ads, color=None)
 
 # 3. Monolithic Bionic Proximal-Claw Service Cover (Opaque Navy PETG)
 make_link("Femur_Cover", "3. Femur Service Cover (Bionic Proximal Claw Skeleton, Navy PETG)", doc_cover.Femur_Cover, color=COLOR_FEMUR_BODY, transparency=0)
+
+# 3b. Monolithic Bionic Stealth Belly Cover (Option A Ventral Cable Carapace, Opaque Navy PETG)
+make_link("Femur_Belly_Cover", "3b. Femur Stealth Belly Cover (Ventral Cable Carapace, Navy PETG)", doc_belly.Femur_Belly_Cover, color=COLOR_FEMUR_BODY, transparency=0)
 
 # 4. 4x Ruthex M2 Brass Heat-Set Inserts & 4x DIN 7991 M2 x 6 mm Countersunk Cover Screws (COTS)
 #    Femur v2.1 slim capsule: LID_Z_FLOOR = 8.00 mm -> Insert top at Z = 7.95 mm, Screw head top at Z = 10.43 mm
@@ -109,7 +114,7 @@ cover_screw_coords = [
 ]
 
 grp_ins = doc.addObject("App::Part", "Cover_Inserts")
-grp_ins.Label = "4. 4x Ruthex M2 Brass Heat-Set Inserts (COTS)"
+grp_ins.Label = "4. 8x Ruthex M2 Brass Heat-Set Inserts (4x Top + 4x Belly, COTS)"
 for o in grp_ins.Origin.OutList:
     if hasattr(o, "Visibility"):
         o.Visibility = False
@@ -118,7 +123,7 @@ grp_ins.Visibility = True
 asm_part.addObject(grp_ins)
 
 grp_scr = doc.addObject("App::Part", "Cover_Screws")
-grp_scr.Label = "5. 4x DIN 7991 M2 x 6 mm Countersunk Cover Screws (COTS)"
+grp_scr.Label = "5. 8x DIN 7991 M2 x 6 mm Countersunk Cover Screws (4x Top + 4x Belly, COTS)"
 for o in grp_scr.Origin.OutList:
     if hasattr(o, "Visibility"):
         o.Visibility = False
@@ -126,10 +131,12 @@ grp_scr.Origin.Visibility = False
 grp_scr.Visibility = True
 asm_part.addObject(grp_scr)
 
+rot_bot = App.Rotation(App.Vector(1, 0, 0), 180.0)
 for idx, (sx, sy) in enumerate(cover_screw_coords, start=1):
+    # Top Cover fasteners (LID_Z_FLOOR = +8.00 -> Insert top Z = +7.95, Screw head Z = +10.43)
     make_link(
         f"Femur_Insert_M2_{idx}",
-        f"Ruthex M2 Insert #{idx} (Brass)",
+        f"Ruthex M2 Insert Top #{idx} (Brass)",
         doc_ins_m2.Ruthex_M2_Insert,
         placement=App.Placement(App.Vector(sx, sy, 7.95), App.Rotation()),
         color=COLOR_BRASS,
@@ -137,9 +144,26 @@ for idx, (sx, sy) in enumerate(cover_screw_coords, start=1):
     )
     make_link(
         f"Femur_Screw_M2_{idx}",
-        f"Cover Screw M2x6 #{idx} (DIN 7991)",
+        f"Cover Screw M2x6 Top #{idx} (DIN 7991)",
         doc_scr_m2.M2_Senkkopfschraube,
         placement=App.Placement(App.Vector(sx, sy, 10.43), App.Rotation()),
+        color=COLOR_STEEL,
+        parent=grp_scr,
+    )
+    # Bottom Option AB Flush Belly Cover fasteners (BELLY_Z_SEAT = -8.10 -> Insert bot Z = -8.05, Screw head Z = -11.19)
+    make_link(
+        f"Femur_Belly_Insert_M2_{idx}",
+        f"Ruthex M2 Insert Belly #{idx} (Brass)",
+        doc_ins_m2.Ruthex_M2_Insert,
+        placement=App.Placement(App.Vector(sx, sy, -8.05), rot_bot),
+        color=COLOR_BRASS,
+        parent=grp_ins,
+    )
+    make_link(
+        f"Femur_Belly_Screw_M2_{idx}",
+        f"Belly Cover Screw M2x6 #{idx} (DIN 7991)",
+        doc_scr_m2.M2_Senkkopfschraube,
+        placement=App.Placement(App.Vector(sx, sy, -11.19), rot_bot),
         color=COLOR_STEEL,
         parent=grp_scr,
     )
@@ -175,7 +199,7 @@ for i in range(len(leaf_items)):
 if max_coll <= 1e-4:
     print(f"  ✅ ZERO COLLISIONS across all {len(leaf_items)} components in femur_assembly.FCStd (0.0000 mm^3)!")
 
-for d in [doc_femur, doc_cover, doc_ads, doc_ins_m2, doc_scr_m2, doc]:
+for d in [doc_femur, doc_cover, doc_belly, doc_ads, doc_ins_m2, doc_scr_m2, doc]:
     try:
         App.closeDocument(d.Name)
     except Exception:

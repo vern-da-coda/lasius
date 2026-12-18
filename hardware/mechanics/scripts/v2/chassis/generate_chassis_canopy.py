@@ -88,6 +88,62 @@ def make_chevron_slot(cx, cy, arm_len, width, angle_deg=45.0, z_min=75.0, z_max=
     return make_pill(p_apex, p_top, r).fuse(make_pill(p_apex, p_bot, r))
 
 
+STANDARD_CHAMFER = 0.50  # Lasius v2 Style Guide §4.2 standard 0.50 mm x 45° chamfer
+
+
+def apply_convex_chamfer(solid, label, size, pred, min_ang=22.0):
+    """Safely applies a 45° chamfer to strictly convex sharp edges matching pred(e, mid, bb, faces).
+    Uses exact O(1) analytical dihedral convexity from FreeCAD outward normals + face wire orientation.
+    """
+    edges = []
+    for e in solid.Edges:
+        faces = solid.ancestorsOfType(e, Part.Face)
+        if len(faces) != 2:
+            continue
+        p_mid = 0.5 * (e.FirstParameter + e.LastParameter)
+        mid = e.valueAt(p_mid)
+        bb = e.BoundBox
+        if not pred(e, mid, bb, faces):
+            continue
+        try:
+            f1, f2 = faces[0], faces[1]
+            n1 = f1.normalAt(*f1.Surface.parameter(mid))
+            n2 = f2.normalAt(*f2.Surface.parameter(mid))
+            ang = math.degrees(math.acos(max(-1.0, min(1.0, n1.dot(n2)))))
+            if ang < min_ang:
+                continue
+            e_ori = None
+            for w in f1.Wires:
+                for we in w.Edges:
+                    if we.isSame(e):
+                        e_ori = we.Orientation
+                        break
+                if e_ori is not None:
+                    break
+            if e_ori is None:
+                continue
+            t_vec = e.tangentAt(p_mid)
+            if t_vec.Length < 1e-6:
+                continue
+            t_vec.normalize()
+            if e_ori == "Reversed":
+                t_vec = -t_vec
+            if n1.cross(t_vec).dot(n2) < -1e-4:
+                edges.append(e)
+        except Exception:
+            continue
+    if not edges:
+        print(f"  [WARN] {label}: 0 edges matched")
+        return solid
+    cand = solid.makeChamfer(size, edges)
+    if not cand.isValid() or len(cand.Solids) != 1:
+        raise RuntimeError(
+            f"Chamfer '{label}' ({len(edges)} edges @ {size} mm) invalid: valid={cand.isValid()}, solids={len(cand.Solids)}"
+        )
+    print(f"  ✔ Chamfer {label}: {len(edges)} edges @ {size:.2f} mm x 45°")
+    return cand
+
+
 def build_monolithic_canopy():
     # 1. Load exact Body_Top perimeter wire
     already_open = "body_top" in App.listDocuments()
@@ -136,7 +192,34 @@ def build_monolithic_canopy():
     face_top.translate(App.Vector(0.0, 0.0, z_base - 1.0 - face_top.BoundBox.ZMin))
     body_top_extruded = face_top.extrude(App.Vector(0.0, 0.0, 42.0))
 
-    canopy_solid = canopy_shell.common(body_top_extruded)
+    canopy_solid = canopy_shell.common(body_top_extruded).removeSplitter()
+
+    # -------------------------------------------------------------------------
+    # 4b. Lasius v2 Standard 0.50 mm x 45° Outer Perimeter Trim Chamfer
+    #     Applied BEFORE switch-arch / vent cutouts so the entire 360° perimeter loop
+    #     is unbroken and chamfers cleanly in one continuous OCCT pass (strictly avoiding
+    #     the Z = 55.32 Body_Top seating face!).
+    # -------------------------------------------------------------------------
+    def _is_outer_skin(faces, m):
+        return any(f.normalAt(*f.Surface.parameter(m)).z > 0.15 for f in faces)
+
+    def _has_vert_wall(faces, m):
+        return any(abs(f.normalAt(*f.Surface.parameter(m)).z) < 0.08 for f in faces)
+
+    canopy_solid = apply_convex_chamfer(
+        canopy_solid,
+        "Canopy 360° outer perimeter rim",
+        STANDARD_CHAMFER,
+        lambda e, m, bb, fs: (z_base + 0.08) < m.z < (z_base + h_apex - 0.10)
+        and _is_outer_skin(fs, m)
+        and _has_vert_wall(fs, m),
+    )
+    canopy_solid = apply_convex_chamfer(
+        canopy_solid,
+        "Canopy flat roof ridge",
+        STANDARD_CHAMFER,
+        lambda e, m, bb, fs: bb.ZLength < 0.05 and abs(m.z - (z_base + h_apex)) < 0.05,
+    )
 
     # -------------------------------------------------------------------------
     # 5a. Integrated Bionic '>>>' Chevron Louvers Directly Over Raspberry Pi 4 SoC
@@ -158,12 +241,18 @@ def build_monolithic_canopy():
             canopy_solid = canopy_solid.cut(vent)
 
     # -------------------------------------------------------------------------
-    # 5c. Rear 45° Bevel Bottom-Open Switch Arch Cutouts (at (-116.0, ±14.5, Z = 54.0..63.8 mm)):
+    # 5c. Rear 45° Bevel Bottom-Open Switch Arch Cutouts (at (-116.0, ±14.5, Z = 54.0..64.0 mm)):
     #     Exposes both recessed Rear Switch Blocks on Chassis_RPi_Mount for tool-free external
     #     actuation while allowing the magnetic canopy to lift straight UP (+Z) without snagging!
+    #     Top arch corners filleted R = 2.0 mm (Style Guide §4.1) for clean 0.50 mm outer chamfer.
     # -------------------------------------------------------------------------
     for p_sw, ang in [(App.Vector(-116.0, +14.5, 59.00), -45.0), (App.Vector(-116.0, -14.5, 59.00), +45.0)]:
-        arch = Part.makeBox(16.0, 23.0, 10.5, App.Vector(-10.0, -11.5, -5.5))
+        arch_raw = Part.makeBox(16.0, 23.0, 10.5, App.Vector(-10.0, -11.5, -5.5))
+        top_corners = [
+            e for e in arch_raw.Edges
+            if e.BoundBox.XLength > 15.0 and abs(e.BoundBox.ZMax - 5.0) < 0.05
+        ]
+        arch = arch_raw.makeFillet(2.0, top_corners) if top_corners else arch_raw
         arch.Placement = App.Placement(p_sw, App.Rotation(App.Vector(0, 0, 1), ang))
         canopy_solid = canopy_solid.cut(arch)
 
@@ -220,6 +309,63 @@ def build_monolithic_canopy():
             cup_cyl = Part.makeCylinder(4.20, z_boss_face - z_cup_cone_top + 0.05, App.Vector(px, py, z_cup_cone_top - 0.05), App.Vector(0, 0, 1))
             mag_cav = Part.makeCylinder(r_mag_pocket, d_mag_pocket + 0.10, App.Vector(px, py, z_boss_face - 0.10), App.Vector(0, 0, 1))
             canopy_solid = canopy_solid.fuse(boss_trimmed).cut(cup_cone).cut(cup_cyl).cut(mag_cav)
+
+    # -------------------------------------------------------------------------
+    # 5f. Lasius v2 Standard 0.50 mm x 45° Exterior Aperture & Louver Chamfers
+    #     Strictly applied to exterior top/outer skin rims only (never the Z = 55.32 seating face
+    #     or internal magnet cups; leaves >= 1.00 mm solid wall on the 1.50 mm shell!).
+    # -------------------------------------------------------------------------
+    canopy_solid = canopy_solid.removeSplitter()
+    z_roof = z_base + h_apex
+    canopy_solid = apply_convex_chamfer(
+        canopy_solid,
+        "Canopy 5x RPi4 chevron louvers",
+        STANDARD_CHAMFER,
+        lambda e, m, bb, fs: bb.ZLength < 0.05
+        and abs(m.z - z_roof) < 0.05
+        and -26.0 <= m.x <= 22.0
+        and abs(m.y) <= 13.0,
+    )
+    canopy_solid = apply_convex_chamfer(
+        canopy_solid,
+        "Canopy 8x rear UBEC vent slots",
+        STANDARD_CHAMFER,
+        lambda e, m, bb, fs: bb.ZLength < 0.05
+        and abs(m.z - z_roof) < 0.05
+        and -90.0 <= m.x <= -62.0
+        and abs(m.y) >= 12.0,
+    )
+    canopy_solid = apply_convex_chamfer(
+        canopy_solid,
+        "Canopy central 25A fuse aperture",
+        STANDARD_CHAMFER,
+        lambda e, m, bb, fs: bb.ZLength < 0.05
+        and abs(m.z - z_roof) < 0.05
+        and -86.0 <= m.x <= -66.0
+        and abs(m.y) <= 7.0,
+    )
+    canopy_solid = apply_convex_chamfer(
+        canopy_solid,
+        "Canopy rear OLED HUD viewport outer rim",
+        STANDARD_CHAMFER,
+        lambda e, m, bb, fs: -120.5 <= m.x <= -97.9
+        and abs(m.y) <= 14.3
+        and m.z > 65.0
+        and _is_outer_skin(fs, m)
+        and _has_vert_wall(fs, m),
+    )
+    canopy_solid = apply_convex_chamfer(
+        canopy_solid,
+        "Canopy 2x rear 45° switch arches outer rim",
+        STANDARD_CHAMFER,
+        lambda e, m, bb, fs: m.x < -104.0
+        and abs(m.y) <= 30.0
+        and 58.0 < m.z < 65.5
+        and e.Length > 1.70
+        and _is_outer_skin(fs, m)
+        and (_has_vert_wall(fs, m) or abs(m.z - 64.00) < 0.08 or (m.z > 62.0 and abs(m.y) > 7.5)),
+        min_ang=45.0,
+    )
 
     # Note: Perimeter M3 spacer holes (+128, ±12 & -120, 0) intentionally omitted —
     # canopy lifts off tool-free via magnets on the 4 pillars (±48, ±36 mm), keeping

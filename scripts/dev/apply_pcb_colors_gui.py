@@ -240,8 +240,8 @@ SINGLE_PART_COLORS = [
     (f"{V2}/parts/coxa/coxa.FCStd",           "Coxa",                   (0.18, 0.22, 0.28)),
     (f"{V2}/parts/femur/femur.FCStd",         "Femur_Body",             (0.18, 0.22, 0.28)),
     (f"{V2}/parts/femur/femur_cover.FCStd",   "Femur_Cover",            (0.18, 0.22, 0.28)),
-    (f"{V2}/parts/tibia/tibia.FCStd",         "Tibia_Body",             (0.22, 0.22, 0.24)),
-    (f"{V2}/parts/tibia/tibia_cover.FCStd",   "Tibia_Cover",            (0.26, 0.26, 0.30)),
+    (f"{V2}/parts/tibia/tibia.FCStd",         "Tibia_Body",             (0.18, 0.22, 0.28)),
+    (f"{V2}/parts/tibia/tibia_cover.FCStd",   "Tibia_Cover",            (0.18, 0.22, 0.28)),
 ]
 
 # Assembly link color/transparency styling (explicit None -> OverrideMaterial=False for atomic multi-color boards!)
@@ -295,8 +295,8 @@ ASSEMBLY_LINK_STYLES = {
         "ADS1115_Board": (None, 0),
     },
     f"{V2}/subassemblies/tibia_assembly.FCStd": {
-        "Tibia_Body":       ((0.22, 0.22, 0.24), 0),
-        "Tibia_Cover":      ((0.26, 0.26, 0.30), 0),
+        "Tibia_Body":       ((0.18, 0.22, 0.28), 0),
+        "Tibia_Cover":      ((0.18, 0.22, 0.28), 0),
         "Knee_Servo_Body":  ((0.28, 0.30, 0.36), 0),
         "Knee_Servo_Horn":  ((0.75, 0.76, 0.78), 0),
     },
@@ -311,8 +311,8 @@ ASSEMBLY_LINK_STYLES = {
         "Femur_Body":       ((0.18, 0.22, 0.28), 0),
         "Femur_Cover":      ((0.18, 0.22, 0.28), 0),
         "ADS1115_Board":    (None, 0),
-        "Tibia_Body":       ((0.22, 0.22, 0.24), 0),
-        "Tibia_Cover":      ((0.26, 0.26, 0.30), 0),
+        "Tibia_Body":       ((0.18, 0.22, 0.28), 0),
+        "Tibia_Cover":      ((0.18, 0.22, 0.28), 0),
         "Coxa_Servo":       ((0.28, 0.30, 0.36), 0),
         "Femur_Servo_Body": ((0.28, 0.30, 0.36), 0),
         "Femur_Servo_Horn": ((0.75, 0.76, 0.78), 0),

@@ -53,6 +53,7 @@ cover_z_base = lid_z_floor + 0.05  # 8.05 mm
 DECK_FLANGE_Z = 10.45              # Flush seat for 4x DIN 7991 M2x6 (head top 10.43 mm)
 DECK_TOP_Z = 12.60                 # Raised central faceted carapace deck
 DECK_INNER_Z = 10.60               # Hollow cavity ceiling (2.00 mm roof)
+HD_Z_BOT = 6.25                    # Option 1a hold-down sleeve bottom (0.15 mm above raised PCB top Z = +6.10 mm)
 
 # Bionic sickle crest & window constants (1:1 Coxa/Tibia DNA)
 CREST_W = 6.50                     # Outer sculpted dorsal arch width (Y_mid +- 3.25)
@@ -325,11 +326,11 @@ def build_femur_cover():
     w_in_top = make_filleted_wire(37.40, 62.60, Y_mid - 8.60, Y_mid + 8.60, 1.50, DECK_INNER_Z)
     cover_solid = cover_solid.cut(Part.makeLoft([w_in_bot, w_in_top], True))
 
-    # 4. Option C Hold-Down Sleeves Descending onto ADS1115 PCB (Frozen v2.1 Interface)
+    # 4. Option 1a Hold-Down Sleeves Descending onto Raised ADS1115 PCB (Z_pcb_top = +6.10 mm)
     for px_pin, py_pin in pin_coords:
-        hd_outer = Part.makeCylinder(2.10, DECK_TOP_Z - (-3.05) - 0.5, App.Vector(px_pin, py_pin, -3.05))
+        hd_outer = Part.makeCylinder(2.10, DECK_TOP_Z - HD_Z_BOT - 0.5, App.Vector(px_pin, py_pin, HD_Z_BOT))
         hd_rib = Part.makeBox(2.40, 4.40, 4.50, App.Vector(px_pin - 1.20, py_pin, 7.20))
-        hd_pin_clear = Part.makeCylinder(1.30, 4.00, App.Vector(px_pin, py_pin, -3.50))
+        hd_pin_clear = Part.makeCylinder(1.30, 3.00, App.Vector(px_pin, py_pin, HD_Z_BOT - 0.45))
         cover_solid = cover_solid.fuse(hd_outer).fuse(hd_rib).cut(hd_pin_clear)
 
     # 5. Fuse Proximal Bionic Dorsal Sickle Crest (Y_mid = +2.50 mm, w = 6.50 mm)

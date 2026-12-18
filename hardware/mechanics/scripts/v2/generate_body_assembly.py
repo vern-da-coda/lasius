@@ -8,9 +8,9 @@ Assembles the complete 18-DOF Hexapod robot from modular L1 subassemblies:
    - Belly Pan skid plate + VL53L5CX 9-zone ToF sensor
    - Raspberry Pi 4 mounting plate + Raspberry Pi 4 Model B
    - Monolithic draped canopy with integrated '>>>' chevron & UBEC louvers
-2. Six modular v2 legs:
-   - Left side legs (FL, ML, RL): custom/v2/leg_assembly.FCStd
-   - Right side legs (FR, MR, RR): custom/v2/leg_right_assembly.FCStd
+2. Six classically symmetric modular v2 legs (3x Left + 3x Right, 6x Under-Body_Top U-Notch Clockspring wiring):
+   - Left legs (FL, ML, RL): custom/v2/subassemblies/leg_assembly.FCStd
+   - Right legs (FR, MR, RR): custom/v2/subassemblies/leg_right_assembly.FCStd
 """
 
 import os
@@ -88,13 +88,16 @@ def build_body_assembly():
         p_world = App.Placement(App.Vector(x_hole, y_hole, z_offset), App.Rotation(App.Vector(0, 0, 1), yaw_deg))
         return p_world.multiply(p_local_shift)
 
+    # Classically symmetric 6-leg layout (3x Left on +Y, 3x Right on -Y):
+    # Each leg routes directly over its bolt-on Coxa_Cable_Guide (Clockspring Spool) into its own
+    # opposite under-Body_Top U-notch in Chassis_Core_Upper!
     leg_mounts = [
-        ("Leg_Front_Left",   "2. Leg Front Left (FL, v2)",                 86.0,  65.0,   45.0, False),
-        ("Leg_Middle_Left",  "3. Leg Middle Left (ML, v2)",                 0.0,  75.0,   90.0, False),
-        ("Leg_Rear_Left",    "4. Leg Rear Left (RL, v2)",                 -86.0,  65.0,  135.0, False),
-        ("Leg_Front_Right",  "5. Leg Front Right (FR, v2) [Mirrored]",     86.0, -65.0,  -45.0, True),
-        ("Leg_Middle_Right", "6. Leg Middle Right (MR, v2) [Mirrored]",     0.0, -75.0,  -90.0, True),
-        ("Leg_Rear_Right",   "7. Leg Rear Right (RR, v2) [Mirrored]",     -86.0, -65.0, -135.0, True),
+        ("Leg_Front_Left",   "2. Leg Front Left (FL, v2)",             86.0,  65.0,   45.0, False),
+        ("Leg_Middle_Left",  "3. Leg Middle Left (ML, v2)",             0.0,  75.0,   90.0, False),
+        ("Leg_Rear_Left",    "4. Leg Rear Left (RL, v2)",             -86.0,  65.0,  135.0, False),
+        ("Leg_Front_Right",  "5. Leg Front Right (FR, v2) [Mirrored]", 86.0, -65.0,  -45.0, True),
+        ("Leg_Middle_Right", "6. Leg Middle Right (MR, v2) [Mirrored]", 0.0, -75.0,  -90.0, True),
+        ("Leg_Rear_Right",   "7. Leg Rear Right (RR, v2) [Mirrored]", -86.0, -65.0, -135.0, True),
     ]
 
     leg_target_left = getattr(doc_leg, "Leg_Assembly_v2", getattr(doc_leg, "Leg_Assembly", None))

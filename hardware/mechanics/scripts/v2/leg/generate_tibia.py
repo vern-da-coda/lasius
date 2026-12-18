@@ -49,9 +49,9 @@ if DO_EXPORT:
     for d in [EXPORT_STEP_PARTS, EXPORT_STL_PARTS]:
         os.makedirs(d, exist_ok=True)
 
-# Material / Visual Identity Colors (Style Guide §6)
-COLOR_CFRP = (0.20, 0.22, 0.25)        # Anthracite / Carbon PETG body
-COLOR_COVER = (0.15, 0.15, 0.18)       # Graphite service cover
+# Material / Visual Identity Colors (Style Guide §6 — unified Navy leg family matching Coxa & Femur!)
+COLOR_CFRP = (0.18, 0.22, 0.28)        # Navy PETG body (matches Coxa, Femur & Tarsus)
+COLOR_COVER = (0.18, 0.22, 0.28)       # Navy PETG service cover (matches Femur_Cover)
 
 # Fixed Knee Servo & Pivot Interfaces (100% compatible with Femur_Assembly & leg_assembly)
 KNEE_X = 18.20
@@ -65,14 +65,15 @@ SERVO_Y_MIN = 5.00                     # Servo body pocket Y in [5.00, 25.50]
 SERVO_Y_MAX = 25.50
 CHEEK_Y_BOT_MIN = 0.00                 # Lower cheek Y in [0.00, 5.00] (5.00 mm)
 CHEEK_Y_TOP_MAX = 31.70                # Upper cheek Y in [25.50, 31.70] (6.20 mm)
-EAR_PAD_Z_MIN = 2.75                   # Flush with NR-645 ears at Z = 2.70 (0.05 mm clearance)
-EAR_PAD_Z_MAX = 15.25
+EAR_PAD_Z_MIN = 2.75                   # Flush with NR-645 ears at Z = 2.50..2.70 (0.05..0.25 mm clearance)
+EAR_PAD_Z_MAX = 18.00                  # Flush with cheek +Z nose at Z = 18.00 mm (matches Coxa front block 1:1!)
 
 # Central Blade & Distal Fork Z-Stack (Centered at Z_MID = 9.00 mm)
 BLADE_Z_MIN = 5.50                     # 7.00 mm outer bionic claw & dorsal sickle arch thickness
 BLADE_Z_MAX = 12.50
-WEB_Z_MIN = 7.75                       # 2.50 mm lower web under teardrop (100% flush with cheek Mittelsteg!)
-WEB_Z_MAX = 10.25
+WEB_Z_MIN = 6.10                       # 5.80 mm upper-cheek Mittelsteg (houses Ø2.60 mm internal conduit with 1.60 mm walls!)
+WEB_Z_MAX = 11.90
+CONDUIT_R = 1.30                       # Ø2.60 mm straight-plus-ramp internal Tarsus foot-switch conduit
 FORK_Z_MIN = 3.80                      # 2.00 mm Fixed Cheek A (Z in [3.80, 5.80])
 BAY_Z_MIN = 5.80                       # 6.40 mm internal mechanism bay (Z in [5.80, 12.20])
 BAY_Z_MAX = 12.20
@@ -330,12 +331,12 @@ def build_teardrop_window_wire():
         (50.83, 43.48),   # Concentric dorsal sickle arch
         (60.55, 41.59),   # Concentric dorsal sickle arch
         (68.20, 39.25),   # Smooth entry toward distal bulb
-        (73.10, 37.05),   # Upper bulb shoulder (3.03 mm clear of Bayonet #2 Y>=39.15!)
-        (76.00, 33.10),   # Full circular distal bulb apex (3.56 mm clear of switch bay X>=79.6!)
-        (74.20, 28.40),   # Lower bulb curve
-        (67.60, 25.95),   # Deep rounded teardrop belly (2.19 mm solid bridge above spring stop Y=23.76!)
-        (60.50, 27.90),   # Smooth crescent belly sweeping up past servo rear ear
-        (52.00, 32.80),   # Concave crescent underside echoing outer dorsal curve!
+        (72.60, 37.30),   # Upper bulb shoulder (>=3.0 mm clear of Bayonet #2 Y>=39.15!)
+        (74.80, 34.40),   # Rounded distal bulb apex (leaves >=1.8 mm wall above Ø2.60 conduit entry!)
+        (72.60, 31.10),   # Lower bulb curve (raised for straight mid-rib conduit!)
+        (66.80, 30.20),   # Raised rounded teardrop belly (>=1.9 mm wall above Ø2.60 conduit at Y=27.0!)
+        (59.80, 31.20),   # Smooth crescent belly sweeping up past servo rear ear
+        (52.00, 33.80),   # Concave crescent underside echoing outer dorsal curve!
         (42.00, 38.45),   # Flowing bionic sickle taper
         (31.50, 42.90),   # Graceful sweep into knee claw arch
         (22.50, 45.25),   # Concentric curve into claw tip
@@ -358,7 +359,7 @@ def build_knee_servo_cage():
     """
     R_FRONT = 4.50
     NOSE_Z_MIN = 0.00
-    NOSE_Z_MAX = 18.00
+    NOSE_Z_MAX = EAR_PAD_Z_MAX
     X_CREST_REAR = 23.70
     X_REAR = 62.00
     Z_REAR_BOT = FORK_Z_MIN
@@ -441,16 +442,36 @@ def build_knee_servo_cage():
     except Exception as exc:
         print(f"  [info] Tibia upper knee cheek fillet skipped ({exc}).")
 
-    # Front & Rear Servo Mounting Ear Blocks (Z in [2.75, 15.25], Y in [5.00, 25.50])
-    # Front block X in [0.00, 9.00] recessed cleanly inside R_FRONT=4.50 cheeks
-    R_EAR_BLK = 3.20
-    map_xz = lambda v: App.Vector(v.x, 5.00, v.y)
+    # Front & Rear Servo Mounting Ear Blocks (Y in [SERVO_Y_MIN=5.00, SERVO_Y_MAX=25.50]):
+    # - Front block (X in [0.00, 9.00]):
+    #   * +Z side flush with both cheeks (R_FRONT = 4.50 mm up to Z = 18.00 mm, matching Coxa 1:1!)
+    #   * -Z side sharp 90° servo-ear shelf to X = 0.00 at Z = EAR_PAD_Z_MIN = 2.75 mm (matching Coxa Z = 15.50!)
+    # - Rear block (X in [49.80, 62.00]):
+    #   * Clipped directly to the extruded cheek profile so +Z follows the cheek S-curve 100% flush
+    #     (zero step along X = 49.80..59.00 & seamless merge at X = 62.00), while -Z holds the flat
+    #     Z = 2.75 mm servo-ear seat (X = 49.80..54.90) and blends flush into the lower cheek S-curve!
+    map_xz = lambda v: App.Vector(v.x, SERVO_Y_MIN, v.y)
     w_front_blk = make_rounded_polygon_wire_2d(
-        [(0.0, EAR_PAD_Z_MIN, R_EAR_BLK), (9.0, EAR_PAD_Z_MIN, 0.0), (9.0, EAR_PAD_Z_MAX, 0.0), (0.0, EAR_PAD_Z_MAX, R_EAR_BLK)],
+        [
+            (0.0, EAR_PAD_Z_MIN, 0.0),
+            (SERVO_X_MIN, EAR_PAD_Z_MIN, 0.0),
+            (SERVO_X_MIN, NOSE_Z_MAX, 0.0),
+            (0.0, NOSE_Z_MAX, R_FRONT),
+        ],
         map_xz,
     )
-    blk_front = Part.Face(w_front_blk).extrude(App.Vector(0.0, 20.50, 0.0))
-    blk_rear = Part.makeBox(8.20, 20.50, EAR_PAD_Z_MAX - EAR_PAD_Z_MIN, App.Vector(49.80, 5.00, EAR_PAD_Z_MIN))
+    blk_front = Part.Face(w_front_blk).extrude(App.Vector(0.0, SERVO_Y_MAX - SERVO_Y_MIN, 0.0))
+
+    cheek_mid = cheek_face.extrude(App.Vector(0.0, SERVO_Y_MAX - SERVO_Y_MIN, 0.0)).translate(
+        App.Vector(0.0, SERVO_Y_MIN, 0.0)
+    )
+    rear_clip = Part.makeBox(
+        X_REAR - SERVO_X_MAX,
+        SERVO_Y_MAX - SERVO_Y_MIN,
+        Z_CAGE_MAX - EAR_PAD_Z_MIN,
+        App.Vector(SERVO_X_MAX, SERVO_Y_MIN, EAR_PAD_Z_MIN),
+    )
+    blk_rear = cheek_mid.common(rear_clip)
 
     # Counter-bearing Tab Plate on +Z side (Z in [29.55, 32.50], X in [7.20, 23.70], Y in [0.00, 31.70])
     # Matches Coxa crest end X = 23.70; leaves 0.05 mm axial clearance to Knee_Servo top at Z = 29.50!
@@ -462,30 +483,38 @@ def build_knee_servo_cage():
 def cut_unified_cheek_truss_windows(shape):
     """
     Cut the 6-window Coxa-matched 45-deg A-Truss & Flank Trapezoid schema (Style Guide §3:
-    w_strut = 2.50 mm, R_fillet = 1.40 mm, 100% symmetrical about Z = 9.00 mm) into both
-    Lower Cheek (Y in [0.00, 5.00]) and Upper Cheek (Y in [25.50, 31.70]):
-      - Zone 1 (X in [9.70, 21.20]): 2x 45-deg flank trapezoids (100% identical to Coxa v2!)
-      - Zone 2a (X in [27.00, 42.50]): 2x inner 45-deg A-truss triangles (2.50 mm central rib Z in [7.75, 10.25])
-      - Zone 2b (X in [30.50, 49.30]): 2x parallel outer 45-deg trapezoids (w = 2.50 mm diagonal, >= 2.50 mm rim)
+    w_strut = 2.50 mm, R_fillet = 1.40 mm, 100% symmetrical about Z = 9.00 mm):
+      - Lower Cheek (Y in [0.00, 5.00]): canonical 2.50 mm central rib (Z in [7.75, 10.25])
+      - Upper Cheek (Y in [25.50, 31.70]): widened 5.80 mm central rib (Z in [6.10, 11.90])
+        housing the straight Ø2.60 mm internal Tarsus cable conduit with full 1.60 mm walls
+        on both sides while keeping all 6 A-truss windows 100% through-cut!
     """
     R_WIN = 1.40
     map_win = lambda v: App.Vector(v.x, -1.0, v.y)
-    truss_polys = [
-        # Zone 1: Flank 45-deg trapezoids (100% identical to Coxa v2, 2.50 mm outer rim, zero micro-sliver!)
+
+    # Lower cheek polygons (canonical 2.50 mm central rib Z in [7.75, 10.25])
+    truss_polys_bot = [
         [(9.70, 20.50, R_WIN), (21.70, 20.50, R_WIN), (21.70, 30.00, R_WIN), (19.20, 30.00, R_WIN)],
         [(9.70, -2.50, R_WIN), (19.20, -12.00, R_WIN), (21.70, -12.00, R_WIN), (21.70, -2.50, R_WIN)],
-        # Zone 2a: Inner 45-deg A-truss triangles (2.50 mm central rib Z in [7.75, 10.25]!)
         [(27.00, 10.25, R_WIN), (42.50, 10.25, R_WIN), (27.00, 25.75, R_WIN)],
         [(27.00, -7.75, R_WIN), (42.50, 7.75, R_WIN), (27.00, 7.75, R_WIN)],
-        # Zone 2b: Parallel 45-deg outer trapezoids (exact DX_45 = 3.536 mm -> w = 2.50 mm strut, >= 2.50 mm S-curve rim!)
         [(30.50, 25.79, R_WIN), (46.04, 10.25, R_WIN), (49.30, 10.25, R_WIN), (49.30, 13.85, R_WIN), (38.40, 22.35, R_WIN)],
         [(30.50, -7.79, R_WIN), (38.40, -4.35, R_WIN), (49.30, 4.15, R_WIN), (49.30, 7.75, R_WIN), (46.04, 7.75, R_WIN)],
+    ]
+    # Upper cheek polygons (5.80 mm central rib Z in [6.10, 11.90] -> 1.60 mm solid walls around Ø2.60 mm conduit!)
+    truss_polys_top = [
+        [(9.70, 20.50, R_WIN), (21.70, 20.50, R_WIN), (21.70, 30.00, R_WIN), (19.20, 30.00, R_WIN)],
+        [(9.70, -2.50, R_WIN), (19.20, -12.00, R_WIN), (21.70, -12.00, R_WIN), (21.70, -2.50, R_WIN)],
+        [(27.00, WEB_Z_MAX, R_WIN), (40.85, WEB_Z_MAX, R_WIN), (27.00, 25.75, R_WIN)],
+        [(27.00, -7.75, R_WIN), (40.85, WEB_Z_MIN, R_WIN), (27.00, WEB_Z_MIN, R_WIN)],
+        [(30.50, 25.79, R_WIN), (44.39, WEB_Z_MAX, R_WIN), (48.00, WEB_Z_MAX, R_WIN), (48.00, 14.50, R_WIN), (38.40, 22.35, R_WIN)],
+        [(30.50, -7.79, R_WIN), (38.40, -4.35, R_WIN), (48.00, 3.50, R_WIN), (48.00, WEB_Z_MIN, R_WIN), (44.39, WEB_Z_MIN, R_WIN)],
     ]
     # Lower cheek full through-box (Y in [-1.0, 5.05], strictly inside open servo chamber X in [9.0, 49.8])
     box_bot = Part.makeBox(60.0, 6.05, 60.0, App.Vector(5.0, -1.00, -20.0))
     # Upper cheek full through-box (Y in [25.45, 36.0]):
-    # Because the lower web directly above Y = 31.70 across X in [27.0, 49.3] is tapered to exact 2.50 mm
-    # (Z in [7.75, 10.25]), all 6 A-truss windows pass cleanly into open air with ZERO hidden ledge!
+    # Lower web directly above Y = 31.70 across X in [27.0, 48.0] is tapered to exact 5.80 mm
+    # (Z in [6.10, 11.90]), so all 6 A-truss windows pass cleanly into open air with ZERO hidden ledge!
     box_top = Part.makeBox(60.0, 10.55, 60.0, App.Vector(5.0, 25.45, -20.0))
 
     def _make_truss_bevel_xz(poly_2d, y_surface, out_dir, c=0.55, overshoot=0.80):
@@ -500,12 +529,16 @@ def cut_unified_cheek_truss_windows(shape):
         loft.translate(App.Vector(0.0, y_surface - out_dir * c, 0.0))
         return loft
 
-    for poly in truss_polys:
+    for poly in truss_polys_bot:
         w_tr = make_rounded_polygon_wire_2d(poly, map_win)
         cut_tr = Part.Face(w_tr).extrude(App.Vector(0.0, 38.0, 0.0))
-        shape = shape.cut(cut_tr.common(box_bot)).cut(cut_tr.common(box_top))
-        # 0.55 mm x 45° outer mouth chamfers along all 45° knee-cheek truss struts (Y = 0.00 & Y = 31.70!)
-        shape = shape.cut(_make_truss_bevel_xz(poly, 0.00,  -1.0, c=0.55, overshoot=0.80))
+        shape = shape.cut(cut_tr.common(box_bot))
+        shape = shape.cut(_make_truss_bevel_xz(poly, 0.00, -1.0, c=0.55, overshoot=0.80))
+
+    for poly in truss_polys_top:
+        w_tr = make_rounded_polygon_wire_2d(poly, map_win)
+        cut_tr = Part.Face(w_tr).extrude(App.Vector(0.0, 38.0, 0.0))
+        shape = shape.cut(cut_tr.common(box_top))
         shape = shape.cut(_make_truss_bevel_xz(poly, 31.70, +1.0, c=0.55, overshoot=0.05))
     return shape
 
@@ -773,26 +806,36 @@ def build_tibia_and_cover():
     sw_pin1 = Part.makeCylinder(0.98, 6.20, App.Vector(p_sw_h1.x, p_sw_h1.y, 5.60), App.Vector(0, 0, 1))
     sw_pin2 = Part.makeCylinder(0.98, 6.20, App.Vector(p_sw_h2.x, p_sw_h2.y, 5.60), App.Vector(0, 0, 1))
 
-    # 5. Enclosed Smooth B-Spline Internal Cable Conduit (Ø2.40 mm at Z = 8.20 inside full 7.00 mm dorsal sickle arch!)
-    #    From microswitch solder bay top-left -> arches concentrically ABOVE the claw-sickle teardrop -> exits into Knee U-throat!
-    Z_CONDUIT = 8.20
+    # 5. Enclosed Straight-Plus-Ramp Internal Tarsus Cable Conduit (Ø2.60 mm, Z = 9.00 -> 18.00)
+    #    - Enters directly inside the open Microswitch solder bay (81.5, 32.8, 9.0)
+    #    - Sweeps smoothly between the Tarsus ceiling stop (Y=23.76) and lifted Teardrop belly (Y>=30.2)
+    #    - Runs dead-straight centered inside the 5.80 mm upper-cheek Mittelsteg (Y=28.6, Z=9.0; >=1.54 mm walls all around!)
+    #    - Exits with a gentle ~48° inclination from the front servo mounting block at (5.0, 26.2, 18.0),
+    #      aiming directly at the Knee_Servo cable grommet (-3.8..9.2, 15.3, 27.0) with ZERO hairpin bend (R_min >= 10.9 mm)!
+    #    - Leaves dorsal bionic sickle claw 100% solid & unbroken; 100% support-free FDM PETG on -Z!
     pts_cable = [
-        App.Vector(80.80, 39.20, Z_CONDUIT),
-        App.Vector(75.80, 42.05, Z_CONDUIT),
-        App.Vector(65.31, 44.52, Z_CONDUIT),
-        App.Vector(53.47, 46.81, Z_CONDUIT),
-        App.Vector(41.56, 48.69, Z_CONDUIT),
-        App.Vector(29.62, 50.10, Z_CONDUIT),
-        App.Vector(17.97, 50.84, Z_CONDUIT),
-        App.Vector(11.50, 49.40, Z_CONDUIT),
-        App.Vector(7.20, 43.20, Z_CONDUIT),
+        App.Vector(81.50, 32.80,  9.00),   # Open inside Microswitch solder bay (next to straight pins)
+        App.Vector(75.50, 28.00,  9.00),   # Smooth turn below distal Teardrop bulb (74.8, 34.4)
+        App.Vector(66.80, 27.00,  9.00),   # Between Tarsus stop (23.76) & Teardrop belly (30.20) -> >=1.9 mm walls!
+        App.Vector(50.00, 28.60,  9.00),   # Centered in upper cheek (Y=25.5..31.7)
+        App.Vector(28.00, 28.60,  9.00),   # Dead straight through 5.80 mm Mittelsteg (Z=6.1..11.9 -> 1.60 mm walls!)
+        App.Vector(16.00, 28.60, 10.20),   # Gentle inclined ramp begins
+        App.Vector(10.20, 28.50, 13.50),   # Strictly >=1.70 mm clear of Servo Pocket (Y=25.5)!
+        App.Vector( 6.60, 27.20, 18.00),   # Exit mouth dead-center on flat +Z=18.0 front-block face (X in [4.5, 9.0])!
+        App.Vector( 5.60, 26.60, 19.60),   # Clean boolean overshoot past Z=18.0 (zero thin skin!)
     ]
     bs_cable = Part.BSplineCurve()
     bs_cable.interpolate(pts_cable)
     spine_cable = Part.Wire([bs_cable.toShape()])
     t0_cable = bs_cable.tangent(bs_cable.FirstParameter)[0]
-    circle_cable = Part.makeCircle(1.20, pts_cable[0], t0_cable)
+    circle_cable = Part.makeCircle(CONDUIT_R, pts_cable[0], t0_cable)
     cable_conduit = spine_cable.makePipeShell([Part.Wire([circle_cable])], True, False)
+    # Crisp 45-deg chafe-prevention flare cone strictly inside flat +Z=18.0 face (Style Guide §4.2)
+    t_ex_raw = App.Vector(5.60 - 6.60, 26.60 - 27.20, 19.60 - 18.00).normalize()
+    exit_chamfer_cone = Part.makeCone(
+        CONDUIT_R, CONDUIT_R + 0.65, 0.85,
+        App.Vector(6.60, 27.20, 18.00) - t_ex_raw * 0.50, t_ex_raw,
+    )
 
     # 6. Encapsulated Blind Pivot Bore in Fixed Cheek A (Z in [4.60, 5.95]; outer wall Z in [3.80, 4.60] 100% closed!)
     pivot_bore_a = Part.makeCylinder(PIVOT_BORE_R, 1.35, App.Vector(TARSUS_PIV_X, TARSUS_PIV_Y, 4.60), App.Vector(0, 0, 1))
@@ -826,6 +869,7 @@ def build_tibia_and_cover():
         .cut(bay_lever_cut)
         .cut(sw_bay_cut)
         .cut(cable_conduit)
+        .cut(exit_chamfer_cone)
         .cut(cover_rebate)
         .cut(bayonet_pockets)
         .fuse(lower_spring_pin)

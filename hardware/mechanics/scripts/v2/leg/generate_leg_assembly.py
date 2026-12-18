@@ -38,10 +38,12 @@ os.makedirs(export_stl_dir, exist_ok=True)
 
 # Open all master part documents
 doc_coxa = App.openDocument(f"{v2_parts_dir}/coxa/coxa.FCStd")
+doc_cable_guide = App.openDocument(f"{v2_parts_dir}/coxa/coxa_cable_guide.FCStd")
 doc_femur_asm = App.openDocument(f"{v2_asm_dir}/femur_assembly.FCStd")
 doc_tibia_asm = App.openDocument(f"{v2_asm_dir}/tibia_assembly.FCStd")
 doc_femur = App.openDocument(f"{v2_parts_dir}/femur/femur.FCStd")
 doc_f_cover = App.openDocument(f"{v2_parts_dir}/femur/femur_cover.FCStd")
+doc_f_belly = App.openDocument(f"{v2_parts_dir}/femur/femur_belly_cover.FCStd")
 doc_ads = App.openDocument(f"{hw_dir}/ads1115_board.FCStd")
 doc_tibia = App.openDocument(f"{v2_parts_dir}/tibia/tibia.FCStd")
 doc_t_cover = App.openDocument(f"{v2_parts_dir}/tibia/tibia_cover.FCStd")
@@ -187,7 +189,8 @@ asm_l.Visibility = True
 
 # 1. Structural Parts & Subassemblies
 p_coxa_l = App.Placement(App.Vector(74.70, -6.50, -15.25), rot_c)
-make_link(doc_l, asm_l, "Coxa", "1. Coxa (Monolithic Joint Segment, PETG)", doc_coxa.Coxa, p_coxa_l, (0.18, 0.22, 0.28))
+make_link(doc_l, asm_l, "Coxa", "1a. Coxa (Monolithic Joint Segment, PETG)", doc_coxa.Coxa, p_coxa_l, (0.18, 0.22, 0.28))
+make_link(doc_l, asm_l, "Coxa_Cable_Guide", "1b. Coxa Cable Guide (Clockspring Spool & Snap-In Cradle, PETG)", doc_cable_guide.Coxa_Cable_Guide, p_coxa_l, (0.18, 0.22, 0.28))
 
 rot_femur_l = App.Rotation(App.Vector(0, 1, 0), -alpha_deg)
 p_femur_l = App.Placement(App.Vector(56.50, 0.00, 0.00), rot_femur_l)
@@ -287,7 +290,9 @@ for grp_name, grp_lbl, p_srv, prefix in [
     grp.Visibility = True
     asm_l.addObject(grp)
     for idx, (hx, hy) in enumerate([(-13.0, -5.0), (-13.0, 5.0), (35.5, -5.0), (35.5, 5.0)], start=1):
-        p_s3 = p_srv.multiply(App.Placement(App.Vector(hx, hy, -9.30 + 1.10), App.Rotation()))
+        # Rear 2x Coxa servo M3 screws seat flush inside Coxa_Cable_Guide rear flange (+2.40 mm lift)!
+        z_lift = 2.40 if (prefix == "Coxa_Servo_Screw_M3" and hx > 0) else 0.0
+        p_s3 = p_srv.multiply(App.Placement(App.Vector(hx, hy, -9.30 + 1.10 + z_lift), App.Rotation()))
         make_link(doc_l, grp, f"{prefix}_{idx}", f"{prefix}_{idx} (DIN 7991 M3x10)", doc_s_m3x10.M3x10_Senkkopfschraube, p_s3, COLOR_STEEL)
 
 doc_l.recompute()
@@ -319,14 +324,24 @@ for o in asm_r.Origin.OutList:
 asm_r.Origin.Visibility = False
 asm_r.Visibility = True
 
-# 1. Coxa (Mirrored 3D-Printed Part: ScaleVector = (1, 1, -1) in local Coxa coords -> Y_leg negated!)
+# 1. Coxa + Bolt-On Coxa_Cable_Guide (Mirrored 3D-Printed Parts: ScaleVector = (1, 1, -1) -> Y_leg negated!)
 p_coxa_r = App.Placement(App.Vector(74.70, 6.50, -15.25), rot_c)
 make_link(
     doc_r,
     asm_r,
     "Coxa",
-    "1. Coxa Right (Mirrored Monolithic Joint Segment, PETG)",
+    "1a. Coxa Right (Mirrored Monolithic Joint Segment, PETG)",
     doc_coxa.Coxa,
+    p_coxa_r,
+    (0.18, 0.22, 0.28),
+    scale=App.Vector(1.0, 1.0, -1.0),
+)
+make_link(
+    doc_r,
+    asm_r,
+    "Coxa_Cable_Guide",
+    "1b. Coxa Cable Guide Right (Mirrored Clockspring Spool & Snap-In Cradle, PETG)",
+    doc_cable_guide.Coxa_Cable_Guide,
     p_coxa_r,
     (0.18, 0.22, 0.28),
     scale=App.Vector(1.0, 1.0, -1.0),
@@ -353,7 +368,7 @@ make_link(
     (0.18, 0.22, 0.28),
     scale=App.Vector(1.0, -1.0, 1.0),
 )
-p_ads_r = App.Placement(App.Vector(50.00, -2.50, -4.80), App.Rotation(App.Vector(0, 0, 1), 180.0))
+p_ads_r = App.Placement(App.Vector(50.00, -2.50, 4.50), App.Rotation(App.Vector(0, 0, 1), 180.0))
 make_link(
     doc_r,
     femur_part_r,
@@ -374,10 +389,21 @@ make_link(
     transparency=0,
     scale=App.Vector(1.0, -1.0, 1.0),
 )
+make_link(
+    doc_r,
+    femur_part_r,
+    "Femur_Belly_Cover",
+    "3b. Femur Stealth Belly Cover Right (Mirrored Ventral Cable Carapace, Navy PETG)",
+    doc_f_belly.Femur_Belly_Cover,
+    App.Placement(),
+    (0.18, 0.22, 0.28),
+    transparency=0,
+    scale=App.Vector(1.0, -1.0, 1.0),
+)
 
-# 4x Unmirrored Ruthex M2 Brass Inserts & 4x DIN 7991 M2x6 Cover Screws on Right Femur (Y mirrored -> Y_mid = -2.50!)
+# 8x Unmirrored Ruthex M2 Brass Inserts & 8x DIN 7991 M2x6 Cover Screws on Right Femur (4x Top + 4x Belly, Y mirrored!)
 grp_f_ins_r = doc_r.addObject("App::Part", "Femur_Cover_Inserts")
-grp_f_ins_r.Label = "4. 4x Ruthex M2 Brass Heat-Set Inserts Right (Unmirrored COTS)"
+grp_f_ins_r.Label = "4. 8x Ruthex M2 Brass Heat-Set Inserts Right (4x Top + 4x Belly, Unmirrored COTS)"
 for o in grp_f_ins_r.Origin.OutList:
     if hasattr(o, "Visibility"):
         o.Visibility = False
@@ -386,7 +412,7 @@ grp_f_ins_r.Visibility = True
 femur_part_r.addObject(grp_f_ins_r)
 
 grp_f_scr_r = doc_r.addObject("App::Part", "Femur_Cover_Screws")
-grp_f_scr_r.Label = "5. 4x DIN 7991 M2 x 6 mm Cover Screws Right (Unmirrored COTS)"
+grp_f_scr_r.Label = "5. 8x DIN 7991 M2 x 6 mm Cover Screws Right (4x Top + 4x Belly, Unmirrored COTS)"
 for o in grp_f_scr_r.Origin.OutList:
     if hasattr(o, "Visibility"):
         o.Visibility = False
@@ -395,8 +421,10 @@ grp_f_scr_r.Visibility = True
 femur_part_r.addObject(grp_f_scr_r)
 
 for idx, (sx, sy) in enumerate([(31.8, +8.1), (31.8, -13.1), (68.2, +8.1), (68.2, -13.1)], start=1):
-    make_link(doc_r, grp_f_ins_r, f"Femur_Insert_M2_{idx}", f"Ruthex M2 Insert #{idx} Right (Brass)", doc_ins_m2.Ruthex_M2_Insert, App.Placement(App.Vector(sx, sy, 7.95), App.Rotation()), (0.85, 0.70, 0.20))
-    make_link(doc_r, grp_f_scr_r, f"Femur_Screw_M2_{idx}", f"Cover Screw M2x6 #{idx} Right (DIN 7991)", doc_s_m2_cs.M2_Senkkopfschraube, App.Placement(App.Vector(sx, sy, 10.43), App.Rotation()), COLOR_STEEL)
+    make_link(doc_r, grp_f_ins_r, f"Femur_Insert_M2_{idx}", f"Ruthex M2 Insert Top #{idx} Right (Brass)", doc_ins_m2.Ruthex_M2_Insert, App.Placement(App.Vector(sx, sy, 7.95), App.Rotation()), (0.85, 0.70, 0.20))
+    make_link(doc_r, grp_f_scr_r, f"Femur_Screw_M2_{idx}", f"Cover Screw M2x6 Top #{idx} Right (DIN 7991)", doc_s_m2_cs.M2_Senkkopfschraube, App.Placement(App.Vector(sx, sy, 10.43), App.Rotation()), COLOR_STEEL)
+    make_link(doc_r, grp_f_ins_r, f"Femur_Belly_Insert_M2_{idx}", f"Ruthex M2 Insert Belly #{idx} Right (Brass)", doc_ins_m2.Ruthex_M2_Insert, App.Placement(App.Vector(sx, sy, -8.05), rot_down_posz), (0.85, 0.70, 0.20))
+    make_link(doc_r, grp_f_scr_r, f"Femur_Belly_Screw_M2_{idx}", f"Belly Cover Screw M2x6 #{idx} Right (DIN 7991)", doc_s_m2_cs.M2_Senkkopfschraube, App.Placement(App.Vector(sx, sy, -11.19), rot_down_posz), COLOR_STEEL)
 
 # 3. Tibia Subassembly Right (Mirrored Tibia_Body, Tibia_Cover, Tibia_Rocker, Tibia_Shoe; Unmirrored Knee_Servo, Microswitch, Spring)
 tibia_part_r = doc_r.addObject("App::Part", "Tibia_Assembly")
@@ -419,7 +447,7 @@ make_link(
     "1. Tibia v2 Monocoque Right (Mirrored PETG)",
     doc_tibia.Tibia_Body,
     App.Placement(),
-    (0.22, 0.22, 0.24),
+    (0.18, 0.22, 0.28),
     scale=App.Vector(1.0, 1.0, -1.0),
 )
 p_k_servo_r = App.Placement(App.Vector(18.20, 15.25, 9.30), App.Rotation())
@@ -496,7 +524,7 @@ make_link(
     "6. Removable Service Cover Right (Mirrored PETG)",
     doc_t_cover.Tibia_Cover,
     App.Placement(),
-    (0.15, 0.15, 0.18),
+    (0.18, 0.22, 0.28),
     scale=App.Vector(1.0, 1.0, -1.0),
 )
 
@@ -597,7 +625,8 @@ for parent_grp, grp_name, grp_lbl, p_srv, prefix in [
     grp.Visibility = True
     parent_grp.addObject(grp)
     for idx, (hx, hy) in enumerate([(-13.0, -5.0), (-13.0, 5.0), (35.5, -5.0), (35.5, 5.0)], start=1):
-        p_s3 = p_srv.multiply(App.Placement(App.Vector(hx, hy, -9.30 + 1.10), App.Rotation()))
+        z_lift = 2.40 if (prefix == "Coxa_Servo_Screw_M3" and hx > 0) else 0.0
+        p_s3 = p_srv.multiply(App.Placement(App.Vector(hx, hy, -9.30 + 1.10 + z_lift), App.Rotation()))
         make_link(doc_r, grp, f"{prefix}_{idx}", f"{prefix}_{idx} (DIN 7991 M3x10)", doc_s_m3x10.M3x10_Senkkopfschraube, p_s3, COLOR_STEEL)
 
 doc_r.recompute()

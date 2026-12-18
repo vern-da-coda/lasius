@@ -598,30 +598,46 @@ def _make_loft_ring_band(outer_2d_lo, inner_2d_lo, z_lo, outer_2d_hi, inner_2d_h
     return solid_outer.cut(solid_inner)
 
 
-def _apply_convex_chamfer(solid, label, size, pred):
-    """Safely applies a 45° chamfer to convex sharp edges matching pred(e, mid, bb)."""
+def _apply_convex_chamfer(solid, label, size, pred, min_ang=25.0, normal_pred=None):
+    """Safely applies a 45° chamfer to strictly convex sharp edges matching pred(e, mid, bb).
+    Uses exact O(1) analytical dihedral convexity from FreeCAD outward normals + face wire orientation.
+    """
     edges = []
     for e in solid.Edges:
         faces = solid.ancestorsOfType(e, Part.Face)
         if len(faces) != 2:
             continue
-        mid = e.valueAt(0.5 * (e.FirstParameter + e.LastParameter))
+        p_mid = 0.5 * (e.FirstParameter + e.LastParameter)
+        mid = e.valueAt(p_mid)
         bb = e.BoundBox
         if not pred(e, mid, bb):
             continue
         try:
-            u1, v1 = faces[0].Surface.parameter(mid)
-            n1 = faces[0].normalAt(u1, v1)
-            u2, v2 = faces[1].Surface.parameter(mid)
-            n2 = faces[1].normalAt(u2, v2)
+            f1, f2 = faces[0], faces[1]
+            n1 = f1.normalAt(*f1.Surface.parameter(mid))
+            n2 = f2.normalAt(*f2.Surface.parameter(mid))
+            if normal_pred is not None and not normal_pred(mid, n1, n2):
+                continue
             ang = math.degrees(math.acos(max(-1.0, min(1.0, n1.dot(n2)))))
-            if ang < 25.0:
+            if ang < min_ang:
                 continue
-            n_avg = n1 + n2
-            if n_avg.Length < 1e-6:
+            e_ori = None
+            for w in f1.Wires:
+                for we in w.Edges:
+                    if we.isSame(e):
+                        e_ori = we.Orientation
+                        break
+                if e_ori is not None:
+                    break
+            if e_ori is None:
                 continue
-            n_avg.normalize()
-            if solid.isInside(mid - n_avg * 0.12, 0.01, False) and not solid.isInside(mid + n_avg * 0.12, 0.01, False):
+            t_vec = e.tangentAt(p_mid)
+            if t_vec.Length < 1e-6:
+                continue
+            t_vec.normalize()
+            if e_ori == "Reversed":
+                t_vec = -t_vec
+            if n1.cross(t_vec).dot(n2) < -1e-4:
                 edges.append(e)
         except Exception:
             continue
@@ -748,14 +764,8 @@ def build_head_mount():
     for part_s in yoke_parts:
         solid = solid.fuse(part_s)
 
-    # 1.4 Matching External 0.35 mm x 45° Bionic V-Shadow-Groove along Z = 24.00 mm (continues Chassis_Core!)
-    mh_exp = mid_hull_face.Faces[0].makeOffset2D(+1.00).Faces[0]
-    mh_in = mid_hull_face.Faces[0].makeOffset2D(-0.35).Faces[0]
-    v_cut_lo = _make_loft_ring_band(mh_exp, mid_hull_face, Z_MONO_SPLIT - 0.35, mh_exp, mh_in, Z_MONO_SPLIT)
-    v_cut_hi = _make_loft_ring_band(mh_exp, mh_in, Z_MONO_SPLIT, mh_exp, mid_hull_face, Z_MONO_SPLIT + 0.35)
-    # Trim groove strictly behind front nose X=133.0 so Yaw Yoke root stays sharp
-    v_mask = Part.makeBox(54.0, 56.0, 2.0, App.Vector(X_MOUNT_START - 1.0, -28.0, Z_MONO_SPLIT - 1.0))
-    solid = solid.cut(v_cut_lo.fuse(v_cut_hi).common(v_mask))
+    # 1.4 Seamless Monocoque Mid-Hull Continuity across Z = 24.00 mm
+    #     Matches Chassis_Core_Lower & Chassis_Core_Upper's seamless flush outer hull (no external V-groove!).
 
     # 1.5 Precision Cutouts & Bearing/Fastener Seats
     # (a) Female Vertical Dovetail Socket mating Chassis_Core's Male Front Key (0.18 mm per-side slip fit!)
@@ -1115,12 +1125,16 @@ def build_head_cover():
     #   - Lower cheeks wrap back to X = 11.2 mm and match Head_Mandible_Base (±31.6 mm) seamlessly with a
     #     0.40 mm x 45° bionic V-shadow seam groove at Z_MOD_SPLIT = -22.00!
     #   - Recessed stealth visor trench housing ONLY RPi Camera v3 + VL53L5CX (ZERO bulging ultrasonic eyes!)
+    #   - Lasius v2 standard 0.50 mm x 45° analytical chamfers on overhanging Scorpion brow rim,
+    #     recessed visor mouth, rear dorsal neck apron trailing tip, dorsal '>>' crown chevrons,
+    #     sweeping rear cheek rims, and rear shoulder ledges (Style Guide §4.2)!
     outer_stations = [
         # (x,     y_bot, y_mid, y_top, z_bot, z_mid, z_top)
         ( 10.5,   30.8,  33.2,  19.2, -22.0,  19.0,  32.2),   # Rear cheek & crown root (flows straight onto Mandible_Base!)
         ( 22.0,   31.6,  34.8,  22.2, -22.0,  17.5,  32.5),   # Faceted temporal cheeks flush with Mandible_Base (±31.6)!
         ( 42.5,   27.4,  30.6,  20.2, -22.0,  14.5,  29.8),   # Sloping faceted brow crest clearing front_bulkhead & VL53L5CX
-        ( 51.5,   17.5,  22.0,  14.5, -16.5,  10.0,  20.5),   # Predatory overhanging Scorpion brow (ZERO bug eyes!)
+        ( 51.0,   18.05, 22.48, 14.82, -16.81, 10.25, 21.02), # Exact pre-chamfer Scorpion brow shoulder (0.50 mm before tip)
+        ( 51.5,   17.35, 21.70, 14.35, -16.35,  9.95, 20.35), # Standard 0.50 mm x 45° chamfered predatory Scorpion brow rim!
     ]
     carapace_outer = Part.makeLoft([make_bionic_stealth_profile_yz(*st, r_scale=1.0) for st in outer_stations], True, True)
 
@@ -1138,7 +1152,8 @@ def build_head_cover():
     #     to meet Chassis_Canopy's front nose height (Z_world = 57.11 mm) with only an 8.0 mm articulation seam!
     neck_out_st = [
         # (x,     y_bot, y_mid, y_top, z_bot, z_mid, z_top)
-        ( -2.0,    9.5,  11.0,   8.0,  26.2,  27.8,  29.5),   # Rounded dorsal neck tongue tip (X_world=148.0, Z_world=57.15!)
+        ( -2.0,    9.00, 10.50,  7.50,  26.70, 27.80, 29.00),  # Standard 0.50 mm x 45° chamfered rear dorsal neck tongue tip!
+        ( -1.5,   10.09, 11.69,  8.53,  25.87, 27.69, 29.60),  # Pre-chamfer neck tongue shoulder (exact linear station @ X=-1.5)
         (  2.5,   14.8,  17.2,  12.8,  23.2,  26.8,  30.4),   # Smooth sweeping collar waist (X_world=152.5, clears all 17 poses!)
         ( 10.5,   22.5,  27.0,  19.2,  21.8,  26.0,  32.2),   # Exact G1 merge onto main carapace crown at X=10.5!
         ( 16.0,   24.5,  29.0,  20.8,  21.8,  26.0,  32.4),   # Clean overlap into main carapace dorsal wall
@@ -1185,21 +1200,27 @@ def build_head_cover():
         # Clear rear_beam corner (X in [10.5, 14.8], |Y| <= 26.5 already cut above; ensure 0.25 mm margin to rear_beam 26.0)
 
     # 4.2 Vorschlag 7 Signature Recessed Stealth Visor Trench beneath Overhanging Scorpion Brow!
+    #     Includes exact analytical 0.50 mm x 45° flared front visor-mouth bevel (X = 51.0 -> 51.5 -> 52.5)
+    #     preserving >= 1.86 mm solid upper brow temple wall & >= 2.55 mm thick lower cheeks (zero slivers!).
     visor_cut = Part.makeLoft([
-        make_stealth_profile_yz(46.5, 13.5, 17.5, 14.5, -18.5,  8.5, 16.5),
-        make_stealth_profile_yz(53.0, 15.5, 20.0, 16.5, -19.5,  9.0, 17.8),
+        make_stealth_profile_yz(46.5, 13.50, 17.50, 13.50, -18.50,  8.50, 16.50),
+        make_stealth_profile_yz(51.0, 14.30, 18.50, 14.00, -18.80,  8.80, 17.00),
+        make_stealth_profile_yz(52.5, 15.80, 20.00, 15.50, -20.30,  8.80, 18.50),
     ], True, True)
     shell = shell.cut(visor_cut)
 
     # 4.3 Precision Optical Apertures inside Recessed Visor Trench (Zero Vignetting, Zero Bulging Eyes!)
+    #     VL53L5CX vertical FoV = 45° (±22.5° -> Z_max = 17.44 mm @ X=51.5); TOF_Z + 6.4 (18.4 mm @ X=52.5)
+    #     gives > 52° FoV without grazing the overhanging brow roof!
     shell = shell.cut(Part.makeCylinder(5.40, 12.0, App.Vector(44.0, 0.0, CAM_Z), App.Vector(1, 0, 0)))
     shell = shell.cut(Part.makeCone(5.40, 8.40, 3.00, App.Vector(46.5, 0.0, CAM_Z), App.Vector(1, 0, 0)))
     tof_w_in = make_rounded_profile_yz(41.0, 4.5, TOF_Z - 3.2, TOF_Z + 3.2, 1.2, 1.2)
-    tof_w_out = make_rounded_profile_yz(52.5, 11.2, TOF_Z - 8.2, TOF_Z + 8.2, 2.5, 2.5)
+    tof_w_out = make_rounded_profile_yz(52.5, 11.2, TOF_Z - 8.0, TOF_Z + 6.4, 2.5, 2.5)
     shell = shell.cut(Part.makeLoft([tof_w_in, tof_w_out], True, True))
 
     # 4.4 2x Signature Vorschlag 7 Dorsal Crown Chevrons ('>>', Style Guide §4.3)
-    for cx in [18.5, 25.0]:
+    #     With exact analytical 0.50 mm x 45° slope-matched outer mouth chamfers!
+    for cx, z_crown_mid, tilt_y_deg in [(18.5, 32.36, -1.5), (25.0, 32.32, +4.5)]:
         for sy in (+1.0, -1.0):
             p1 = App.Vector(cx, 0.0, 26.0)
             p2 = App.Vector(cx - 4.2, sy * 10.0, 26.0)
@@ -1209,6 +1230,21 @@ def build_head_cover():
             slot.rotate(App.Vector(0, 0, 0), App.Vector(0, 0, 1), ang)
             slot.translate(App.Vector(cx, sy * 1.6, 0.0))
             shell = shell.cut(slot)
+
+            # Analytical 0.50 mm x 45° mouth flare aligned to local crown slope
+            arm_w_xy = make_rounded_polygon_wire_xy([
+                (0.0,      -1.05, 0.90),
+                (v.Length, -1.05, 0.90),
+                (v.Length, +1.05, 0.90),
+                (0.0,      +1.05, 0.90),
+            ], z_val=0.0)
+            arm_bevel = make_truss_chamfer_xy(arm_w_xy, z_crown_mid, +1.0, c=0.50, overshoot=1.20)
+            arm_bevel.rotate(App.Vector(0, 0, 0), App.Vector(0, 0, 1), ang)
+            arm_bevel.translate(App.Vector(cx, sy * 1.6, 0.0))
+            if abs(tilt_y_deg) > 0.1:
+                arm_bevel.rotate(App.Vector(cx - 2.1, sy * 6.6, z_crown_mid), App.Vector(0, 1, 0), tilt_y_deg)
+            shell = shell.cut(arm_bevel)
+    print("  ✔ Chamfer Head_Cover brow, visor mouth, neck tip & 2x dorsal chevrons (analytical): @ 0.50 mm x 45°")
 
     # 4.5 4x Internal Fastener Tabs meeting Head_Platform's Cover Ruthex M2 Bosses (all 4 at Z_seat = 21.60!)
     for cx, cy_abs, z_seat in [(21.00, 21.50, 21.60), (31.80, 19.50, 21.60)]:
@@ -1225,7 +1261,25 @@ def build_head_cover():
     shell = shell.cut(Part.makeBox(90.0, 90.0, 40.0, App.Vector(-10.0, -45.0, Z_MOD_SPLIT - 40.0)))
     shell = shell.cut(Part.makeBox(8.0, 90.0, 100.0, App.Vector(-10.0, -45.0, -40.0)))
 
-    # 4.7 Final clean solid (Head_Cover's crisp R=1.4 bottom cheek radius meets Head_Mandible_Base's 0.40 mm shadow-seam!)
+    # 4.7 Standard 0.50 mm x 45° Tactile Chamfers on Sweeping Rear Cheeks & Rear Neck-Shoulder Ledges
+    #     (Head_Cover's crisp R=1.4 bottom cheek radius meets Head_Mandible_Base's 0.40 mm shadow-seam!)
+    shell = shell.removeSplitter()
+    shell = _apply_convex_chamfer(
+        shell,
+        "Head_Cover sweeping rear cheek outer rims",
+        0.50,
+        lambda e, m, bb: 10.8 <= m.x <= 16.0 and -21.9 < m.z < 21.7 and abs(m.y) > 28.5 and e.Length > 0.3,
+        normal_pred=lambda m, n1, n2: (
+            (n1.y * (1.0 if m.y > 0 else -1.0) > 0.5 and n2.x < -0.5)
+            or (n2.y * (1.0 if m.y > 0 else -1.0) > 0.5 and n1.x < -0.5)
+        ),
+    )
+    shell = _apply_convex_chamfer(
+        shell,
+        "Head_Cover rear shoulder ledges (Z = 21.8)",
+        0.50,
+        lambda e, m, bb: abs(m.z - 21.8) < 0.1 and 10.4 <= m.x <= 16.0 and abs(m.y) > 25.0,
+    )
     shell = shell.removeSplitter()
     return shell
 

@@ -23,15 +23,18 @@ Architecture (Option 1 — Form-Fit 2-Level Split + 4x M3 x 50 mm Metal Tie-Rod 
         2) 5x segmented internal perimeter alignment tongues (1.80 mm wide, Z = 23.99..25.85 mm,
            45° support-free underside gusset ramps inside Lower wall: 1x Front, 2x Rear flanking
            rear_pwr_slot, 2x Middle-Waist curves)
-        3) External 0.35 mm 45° bionic V-shadow-groove bevel + dovetail seam lead-in chamfers.
+        3) Seamless flush outer G1 hull across Z_SPLIT = 24.00 mm (zero external V-groove bevel!).
     * Level 2 — chassis_core_upper.FCStd (Z = 24.01 .. 53.28 mm — prints 100% support-free!):
       - Solid Intermediate Deck (Zwischenboden, Z = 24.01 .. 26.00 mm) flat on build plate!
       - 4x recessed pillar centering sockets (Ø8.60 x 2.49 mm + support-free 45° conical roof)
         + 5x through-deck perimeter tongue notches (0.15 mm slip clearance, zero overhang!).
       - 10x integrated M2.5 PCB mounting bosses (2x PCA9685 + central Sensor Hub / TCA9548A).
       - 3x Intermediate Deck pass-through slots (ToF I2C, mid XT60 riser, rear power riser).
-      - 4x organic bionic inter-leg cable ports (Z = 28.5..40.0 mm) with micro-zip-tie saddles.
-      - 100% solid & seamless outer waist walls (all controls unified on Body_Top RPi_Mount).
+      - 6x upward-open under-Body_Top U-notches (W = 8.50 mm, R = 4.25 mm bottom centered at Z = 49.05 mm,
+        Z = 44.80 .. 53.28 mm) positioned opposite each leg's neutral stance (ML/MR at (0, ±29),
+        FL/FR/RL/RR at alpha = 50° on R = 45.0 mm corner arcs) with protective 45° outer/inner chamfers
+        and 6x support-free internal micro-zip-tie strain-relief lug pairs (Z = 42.40 .. 51.40 mm).
+      - 100% solid & seamless outer side walls below Z = 44.80 mm (zero old mid-height bay ports).
     * Vertical Z-Clamping (Option 1):
       - 4x COTS M3 x 50.0 mm round metal female-female standoff sleeves (Ø5.0 mm OD,
         standoff_m3x50_round.FCStd) seated inside continuous Ø5.25 mm pillar bores at
@@ -91,8 +94,7 @@ TONGUE_CLEAR_XY = 0.15    # Slip-fit clearance around tongue in Upper's deck not
 Z_TONGUE_TOP = Z_DECK_TOP - 0.15        # 25.85 mm (strictly recessed below Z = 26.00 deck!)
 Z_TONGUE_RAMP_BOT = Z_LOWER_TOP - TONGUE_W  # 22.19 mm (exact 45° support-free underside ramp!)
 
-# External Bionic V-Shadow-Groove Bevel along Z_SPLIT
-SHADOW_BEVEL = 0.35       # 0.35 x 0.35 mm 45° bevel -> 1.25 mm min outer wall, zero elephant-foot!
+# Seamless flush outer hull at Z_SPLIT (no external V-shadow-groove bevel between Lower & Upper!)
 
 # Front / Rear Longitudinal Envelope (Front shortened to +79.00 mm for recessed 2x MZ996 neck servos!)
 X_FRONT = 79.00           # Clears PCA9685_Left (<=74.5) & 2S LiPo (<=72.0) with full 1.60 mm wall + tongue
@@ -110,6 +112,89 @@ STANDOFFS = [
     (-45.0, 30.0),
     (-45.0, -30.0),
 ]
+
+# Under-Body_Top 6x U-Notch Master Parameters (exported for wiring harness & verification scripts!)
+UNOTCH_W = 8.50               # Clear notch width (mm) -> +1.00 mm/side around Ø 6.5 mm PET sleeve
+UNOTCH_R = UNOTCH_W / 2.0     # 4.25 mm semicircular bottom radius
+UNOTCH_Z_CTR = 49.05          # Sleeve center Z (bottom apex at 44.80 mm, +1.00 mm below Body_Top 53.30!)
+UNOTCH_Z_BOT = UNOTCH_Z_CTR - UNOTCH_R  # 44.80 mm
+CORNER_ALPHA_DEG = 50.0       # Exact angle on R = 45.00 mm arc around (±86, ±65) -> +3.05 mm bridge to M3x50 pillar!
+
+
+def get_unotch_specs():
+    """Return exact wall-surface centers, outward normals (toward Coxa pivot), and wall tangents for all 6 U-notches."""
+    specs = []
+    for tag, sy in [("ML", +1.0), ("MR", -1.0)]:
+        p_out = App.Vector(0.0, sy * 29.00, UNOTCH_Z_CTR)
+        p_in  = App.Vector(0.0, sy * (29.00 - T_WALL), UNOTCH_Z_CTR)
+        n_out = App.Vector(0.0, sy, 0.0)
+        t_wall = App.Vector(1.0, 0.0, 0.0)
+        specs.append((tag, p_out, p_in, n_out, t_wall))
+
+    a = math.radians(CORNER_ALPHA_DEG)
+    ca, sa = math.cos(a), math.sin(a)
+    for tag, sx, sy in [("FL", +1.0, +1.0), ("FR", +1.0, -1.0), ("RL", -1.0, +1.0), ("RR", -1.0, -1.0)]:
+        n_out  = App.Vector(sx * ca, sy * sa, 0.0)
+        t_wall = App.Vector(-sx * sa, sy * ca, 0.0)
+        p_out  = App.Vector(sx * (86.0 - 45.0 * ca), sy * (65.0 - 45.0 * sa), UNOTCH_Z_CTR)
+        p_in   = App.Vector(sx * (86.0 - (45.0 + T_WALL) * ca), sy * (65.0 - (45.0 + T_WALL) * sa), UNOTCH_Z_CTR)
+        specs.append((tag, p_out, p_in, n_out, t_wall))
+    return specs
+
+
+def make_unotch_cutter(p_out, n_out, t_wall, width=UNOTCH_W, z_ctr=UNOTCH_Z_CTR, z_top=Z_TOP + 2.0, depth_out=4.0, depth_in=3.40):
+    """Build an upward-open U-notch cutter extruded radially through the hull wall along -n_out."""
+    r = width / 2.0
+    ez = App.Vector(0.0, 0.0, 1.0)
+    o = App.Vector(p_out.x, p_out.y, 0.0) + n_out * depth_out
+    p_tl = o - t_wall * r + ez * z_top
+    p_bl = o - t_wall * r + ez * z_ctr
+    p_bm = o + ez * (z_ctr - r)
+    p_br = o + t_wall * r + ez * z_ctr
+    p_tr = o + t_wall * r + ez * z_top
+    edges = [
+        Part.makeLine(p_tr, p_tl),
+        Part.makeLine(p_tl, p_bl),
+        Part.Arc(p_bl, p_bm, p_br).toShape(),
+        Part.makeLine(p_br, p_tr),
+    ]
+    return Part.Face(Part.Wire(edges)).extrude(-n_out * (depth_out + depth_in))
+
+
+def make_unotch_strain_relief_lugs(p_in, n_out, t_wall):
+    """Build twin 100% support-free 45°-corbelled internal micro-zip-tie anchor ribs behind each U-notch."""
+    n_in = -n_out
+    ez = App.Vector(0.0, 0.0, 1.0)
+    base_pt = App.Vector(p_in.x, p_in.y, 0.0)
+    z_ramp_lo, z_body_lo, z_body_hi = 42.40, 45.80, 51.40
+    d_in, d_embed = 3.40, 1.00
+    lugs = []
+    for sign_t in (-1.0, +1.0):
+        t_start = sign_t * (UNOTCH_W / 2.0 + 0.65)
+        t_thick = 2.20
+        o0 = base_pt + t_wall * t_start
+        p0 = o0 - n_in * d_embed + ez * z_ramp_lo
+        p1 = o0 + ez * z_ramp_lo
+        p2 = o0 + n_in * d_in + ez * z_body_lo
+        p3 = o0 + n_in * d_in + ez * z_body_hi
+        p4 = o0 - n_in * d_embed + ez * z_body_hi
+        rib = Part.Face(Part.Wire([
+            Part.makeLine(p0, p1), Part.makeLine(p1, p2), Part.makeLine(p2, p3),
+            Part.makeLine(p3, p4), Part.makeLine(p4, p0),
+        ])).extrude(t_wall * (sign_t * t_thick))
+
+        e0 = o0 + n_in * 0.75 + ez * 46.60
+        e1 = o0 + n_in * 2.25 + ez * 46.60
+        e2 = o0 + n_in * 2.25 + ez * 49.40
+        e3 = o0 + n_in * 1.50 + ez * 50.15
+        e4 = o0 + n_in * 0.75 + ez * 49.40
+        eye_cut = Part.Face(Part.Wire([
+            Part.makeLine(e0, e1), Part.makeLine(e1, e2), Part.makeLine(e2, e3),
+            Part.makeLine(e3, e4), Part.makeLine(e4, e0),
+        ])).extrude(t_wall * (sign_t * (t_thick + 2.0)))
+        eye_cut.translate(-t_wall * (sign_t * 1.0))
+        lugs.append(rib.cut(eye_cut))
+    return lugs[0].fuse(lugs[1])
 
 
 # -----------------------------------------------------------------------------
@@ -440,19 +525,7 @@ def build_tongue_window_mask(z_min, z_max, pad_xy=0.0):
     return mask
 
 
-# External 0.35 mm 45° Bionic V-Shadow-Groove Bevel Cutters around Z_SPLIT
-outer_bevel_expand_2d = outer_2d_face.Faces[0].makeOffset2D(+1.00).Faces[0]
-outer_bevel_in_2d = outer_2d_face.Faces[0].makeOffset2D(-SHADOW_BEVEL).Faces[0]
-# Lower top bevel: cuts outer rim from offset 0.0 at Z_LOWER_TOP - SHADOW_BEVEL to -SHADOW_BEVEL at Z_LOWER_TOP
-bevel_cut_lower = make_loft_ring_band(
-    outer_bevel_expand_2d, outer_2d_face, Z_LOWER_TOP - SHADOW_BEVEL,
-    outer_bevel_expand_2d, outer_bevel_in_2d, Z_LOWER_TOP + 0.05,
-)
-# Upper bottom bevel: cuts outer rim from -SHADOW_BEVEL at Z_UPPER_BOT to 0.0 at Z_UPPER_BOT + SHADOW_BEVEL
-bevel_cut_upper = make_loft_ring_band(
-    outer_bevel_expand_2d, outer_bevel_in_2d, Z_UPPER_BOT - 0.05,
-    outer_bevel_expand_2d, outer_2d_face, Z_UPPER_BOT + SHADOW_BEVEL,
-)
+# Seamless outer hull across Z_SPLIT = 24.00 mm (external V-shadow-groove bevels intentionally omitted!)
 
 
 # =============================================================================
@@ -582,14 +655,10 @@ def build_chassis_core_lower():
     solid = solid.fuse(r_boss)
 
     r_cut = make_dovetail_prism(-92.50, -85.50, 14.00, 22.00, 6.00, Z_LOWER_TOP + 1.0, x_overshoot=-2.0)
-    # 0.25 mm anti-snag relief step at seam top of Lower rear dovetail socket (Z = 23.74 .. 23.99 mm)
-    r_chamf = make_dovetail_prism(-92.50, -85.25, 14.50, 22.50, Z_LOWER_TOP - 0.25, Z_LOWER_TOP + 0.10, x_overshoot=-2.0)
-    solid = solid.cut(r_cut).cut(r_chamf)
+    solid = solid.cut(r_cut)
 
-    # 1.8 External 0.35 mm 45° Bionic V-Shadow-Groove Bevel around Outer Hull Rim
-    solid = solid.cut(bevel_cut_lower)
-
-    # 1.8b Front Centered Male Vertical Dovetail Key (fused AFTER outer rim bevel so neck stays 100% solid!)
+    # 1.8 Seamless flush Z_SPLIT outer rim (no external seam bevel -> Lower & Upper mate seamlessly!)
+    # 1.8b Front Centered Male Vertical Dovetail Key
     f_key_lo = make_dovetail_prism(
         FRONT_DT_X_THROAT, FRONT_DT_X_BASE, FRONT_DT_W_THROAT, FRONT_DT_W_BASE,
         Z_BASE, Z_LOWER_TOP, x_overshoot=-1.20,
@@ -673,23 +742,15 @@ def build_chassis_core_upper():
     rear_pwr_slot = make_rounded_rect_solid(-81.0, -76.5, -9.0, 9.0, 1.8, Z_SPLIT - 0.50, Z_DECK_TOP + 0.50)
     solid = solid.cut(tof_slot).cut(pwr_mid_slot).cut(rear_pwr_slot)
 
-    # 2.4 4x Organic Bionic Inter-Leg Bay Cable Ports (Z in [28.50, 40.00 mm]) + Micro-Zip-Tie Saddles
-    dz_shift = Z_SPLIT - 24.00
-    organic_ports = [
-        ( 32.50, 34.25 + dz_shift, 14.00, 11.50, 4.50,  15.00,  45.00),  # Front-Bay Left
-        (-32.50, 34.25 + dz_shift, 14.00, 11.50, 4.50,  15.00,  45.00),  # Rear-Bay Left
-        ( 32.50, 34.25 + dz_shift, 14.00, 11.50, 4.50, -45.00, -15.00),  # Front-Bay Right
-        (-32.50, 34.25 + dz_shift, 14.00, 11.50, 4.50, -45.00, -15.00),  # Rear-Bay Right
-    ]
-    for x_c, z_c, pw, ph, pr, y_min, y_max in organic_ports:
-        p_solid = make_organic_port_cutter(x_c, z_c, pw, ph, pr, y_min, y_max)
-        solid = solid.cut(p_solid)
-        sign_y = 1.0 if y_min > 0 else -1.0
-        ys = 27.0 * sign_y
-        for x_sad in [x_c - 3.00, x_c + 3.00]:
-            s_ch1 = Part.makeBox(1.30, 2.80, 8.0, App.Vector(x_sad - 1.50, ys - 1.40, Z_SPLIT))
-            s_ch2 = Part.makeBox(1.30, 2.80, 8.0, App.Vector(x_sad + 1.50, ys - 1.40, Z_SPLIT))
-            solid = solid.cut(s_ch1).cut(s_ch2)
+    # 2.4 6x Under-Body_Top U-Notches (W=8.50 mm, Z=44.80..53.28 mm) + 6x Internal Zip-Tie Anchor Lug Pairs
+    #     (Replaces the 4 old mid-height bay ports & 8 deck zip-tie saddles -> unbroken hull below Z=44.80 mm!)
+    unotch_specs = get_unotch_specs()
+    for tag, p_out, p_in, n_out, t_wall in unotch_specs:
+        lugs = make_unotch_strain_relief_lugs(p_in, n_out, t_wall).common(inner_skin_trim_hi)
+        solid = solid.fuse(lugs)
+    for tag, p_out, p_in, n_out, t_wall in unotch_specs:
+        u_cut = make_unotch_cutter(p_out, n_out, t_wall, width=UNOTCH_W, z_ctr=UNOTCH_Z_CTR, z_top=Z_TOP + 2.0, depth_out=4.0, depth_in=3.40)
+        solid = solid.cut(u_cut)
 
     # 2.5 Integrated PCB Screw Bosses on Intermediate Deck (Z = 26.00 .. 27.98 mm)
     #     - 8x PCA9685 bosses (Y = ±7.00 mm): Ø1.70 mm (R=0.85) M2 pilot bores -> ISO 7380 M2x5 clears 6-pin I2C shroud!
@@ -721,8 +782,7 @@ def build_chassis_core_upper():
     solid = solid.fuse(r_boss)
 
     r_cut = make_dovetail_prism(-92.50, -85.50, 14.00, 22.00, Z_UPPER_BOT - 1.0, Z_TOP + 2.0, x_overshoot=-2.0)
-    r_chamf = make_dovetail_prism(-92.50, -85.25, 14.50, 22.50, Z_UPPER_BOT - 0.10, Z_UPPER_BOT + 0.25, x_overshoot=-2.0)
-    solid = solid.cut(r_cut).cut(r_chamf)
+    solid = solid.cut(r_cut)
 
     # 2.7 5x Through-Deck Female Alignment Tongue Notches (Z = 24.01 .. 26.05 mm -> 0.0 mm overhang!)
     #     Preserves full 1.60 mm outer hull wall; 0.15 mm slip-fit clearance on all sides of Lower tongues!
@@ -731,10 +791,8 @@ def build_chassis_core_upper():
     notch_mask = build_tongue_window_mask(Z_SPLIT - 0.50, Z_DECK_TOP + 0.60, pad_xy=TONGUE_CLEAR_XY)
     solid = solid.cut(notch_ring.common(notch_mask))
 
-    # 2.8 External 0.35 mm 45° Bionic V-Shadow-Groove Bevel around Outer Hull Bottom Rim (prevents elephant-foot!)
-    solid = solid.cut(bevel_cut_upper)
-
-    # 2.8b Front Centered Male Vertical Dovetail Key (fused AFTER rim bevel) + Front/Rear Cable Tunnels
+    # 2.8 Seamless flush Z_SPLIT outer rim (no external seam bevel -> Upper & Lower mate seamlessly!)
+    # 2.8b Front Centered Male Vertical Dovetail Key + Front/Rear Cable Tunnels
     f_key_hi = make_dovetail_prism(
         FRONT_DT_X_THROAT, FRONT_DT_X_BASE, FRONT_DT_W_THROAT, FRONT_DT_W_BASE,
         Z_UPPER_BOT, Z_TOP, x_overshoot=-1.20,
@@ -774,17 +832,26 @@ def build_chassis_core_upper():
     solid = solid.removeSplitter()
 
     # 2.10 Free-Edge 45° Protective & Tactile Chamfers (strictly avoiding Body_Top, Z_SPLIT, Front/Rear mating seams!)
-    #      - 4x Organic bionic inter-leg cable ports (outer 0.50 mm + inner 0.40 mm across curved G1 waist)
+    #      - 6x Under-Body_Top U-Notches (outer 0.50 mm + inner 0.35 mm cable-safe bevels)
     #      - 3x Intermediate Deck pass-through wire slots (top & bottom rims, 0.50 mm)
-    #      - 8x Micro-zip-tie saddle slots (top & bottom rims, 0.35 mm)
     #      - Front & rear arched cable tunnel mouths (0.45 mm)
+    def near_any_unotch(m, on_outer=True):
+        if m.z < UNOTCH_Z_BOT - 0.15 or m.z > Z_TOP - 0.05:
+            return False
+        for _, p_out, p_in, n_out, t_wall in unotch_specs:
+            p_ref = p_out if on_outer else p_in
+            d = App.Vector(m.x - p_ref.x, m.y - p_ref.y, 0.0)
+            if abs(d.dot(n_out)) < 0.45 and abs(d.dot(t_wall)) <= UNOTCH_R + 0.35:
+                return True
+        return False
+
     solid = apply_convex_chamfer(
-        solid, "Upper 4x organic cable ports (outer)", 0.50,
-        lambda e, m, bb: 25.0 <= abs(m.x) <= 39.8 and 28.0 <= m.z <= 40.5 and abs(m.y) > 25.0 and abs(math.hypot(m.x, Yw - abs(m.y)) - Rw) < 0.3,
+        solid, "Upper 6x U-Notch outer rims", 0.50,
+        lambda e, m, bb: near_any_unotch(m, on_outer=True),
     )
     solid = apply_convex_chamfer(
-        solid, "Upper 4x organic cable ports (inner)", 0.40,
-        lambda e, m, bb: 25.0 <= abs(m.x) <= 39.8 and 28.0 <= m.z <= 40.5 and abs(m.y) > 25.0 and abs(math.hypot(m.x, Yw - abs(m.y)) - (Rw + T_WALL)) < 0.3,
+        solid, "Upper 6x U-Notch inner rims", 0.35,
+        lambda e, m, bb: near_any_unotch(m, on_outer=False),
     )
     solid = apply_convex_chamfer(
         solid, "Upper 3x deck wire slots", 0.50,
@@ -793,10 +860,6 @@ def build_chassis_core_upper():
             (-21.2 <= m.x <= -14.8 and  20.8 <= m.y <=  26.7) or
             (-81.2 <= m.x <= -76.3 and  -9.2 <= m.y <=   9.2)
         ),
-    )
-    solid = apply_convex_chamfer(
-        solid, "Upper 8x zip-tie saddles", 0.35,
-        lambda e, m, bb: bb.ZLength < 0.05 and (abs(m.z - Z_DECK_TOP) < 0.05 or abs(m.z - Z_UPPER_BOT) < 0.05) and (27.5 <= abs(m.x) <= 37.5) and (25.0 <= abs(m.y) <= 29.0),
     )
     solid = apply_convex_chamfer(
         solid, "Upper front cable tunnel mouths", 0.45,
@@ -827,180 +890,184 @@ def build_chassis_core_upper():
     return solid, fcstd_path
 
 
-lower_solid, fcstd_lower_path = build_chassis_core_lower()
-upper_solid, fcstd_upper_path = build_chassis_core_upper()
+def run_generation():
+    lower_solid, fcstd_lower_path = build_chassis_core_lower()
+    upper_solid, fcstd_upper_path = build_chassis_core_upper()
 
-# Verify direct Lower <-> Upper form-fit clearance (0.0000 mm^3 collision!)
-lu_coll = lower_solid.common(upper_solid).Volume
-print(f"  Lower <-> Upper Form-Fit Collision Check: {lu_coll:.4f} mm^3")
-if lu_coll > 1e-4:
-    raise RuntimeError(f"Lower <-> Upper overlap detected: {lu_coll:.4f} mm^3!")
+    # Verify direct Lower <-> Upper form-fit clearance (0.0000 mm^3 collision!)
+    lu_coll = lower_solid.common(upper_solid).Volume
+    print(f"  Lower <-> Upper Form-Fit Collision Check: {lu_coll:.4f} mm^3")
+    if lu_coll > 1e-4:
+        raise RuntimeError(f"Lower <-> Upper overlap detected: {lu_coll:.4f} mm^3!")
 
-# Export combined visual mesh for Three.js / Web-Dashboard & URDF compatibility
-combined_visual = Part.makeCompound([lower_solid, upper_solid])
-combined_visual.exportStl(f"{repo_root}/hardware/mechanics/export/urdf/meshes/chassis_core.stl")
-
-
-# =============================================================================
-# 3. Build Assembly: chassis_core_assembly.FCStd
-# =============================================================================
-doc_asm_name = "chassis_core_assembly"
-try:
-    App.closeDocument(doc_asm_name)
-except Exception:
-    pass
-doc_asm = App.newDocument(doc_asm_name)
-fcstd_asm_path = f"{asm_dir}/chassis_core_assembly.FCStd"
-doc_asm.saveAs(fcstd_asm_path)
-
-doc_lo = App.openDocument(fcstd_lower_path)
-doc_hi = App.openDocument(fcstd_upper_path)
-doc_st = App.openDocument(f"{cots_dir}/standoff_m3x50_round.FCStd")
-doc_pca = App.openDocument(f"{cots_dir}/pca9685_board.FCStd")
-doc_hub = App.openDocument(f"{models_dir}/sensor_hub_board.FCStd")
-doc_tca = App.openDocument(f"{cots_dir}/tca9548a_board.FCStd")
-doc_bat = App.openDocument(f"{cots_dir}/battery_lipo_2s.FCStd")
-doc_s_m2 = App.openDocument(f"{cots_dir}/screw_m2_button_head.FCStd")
-doc_s_m25 = App.openDocument(f"{cots_dir}/screw_m25x5_button_head.FCStd")
-
-asm_part = doc_asm.addObject("App::Part", "Chassis_Core_Assembly")
-asm_part.Label = "Lasius Segmented Monocoque Central Core Assembly (v2)"
-for o in asm_part.Origin.OutList:
-    if hasattr(o, "Visibility"):
-        o.Visibility = False
-asm_part.Origin.Visibility = False
-asm_part.Visibility = True
+    # Export combined visual mesh for Three.js / Web-Dashboard & URDF compatibility
+    combined_visual = Part.makeCompound([lower_solid, upper_solid])
+    combined_visual.exportStl(f"{repo_root}/hardware/mechanics/export/urdf/meshes/chassis_core.stl")
 
 
-def make_link(name, label, src_obj, placement, color=None, parent=asm_part):
-    link = doc_asm.addObject("App::Link", name)
-    link.Label = label
-    link.setLink(src_obj)
-    link.Placement = placement
-    parent.addObject(link)
-    link.Visibility = True
-    if hasattr(link, "ViewObject") and link.ViewObject is not None:
-        link.ViewObject.Visibility = True
-        if color:
-            link.ViewObject.OverrideMaterial = True
-            mat = link.ViewObject.ShapeMaterial
-            mat.DiffuseColor = color
-            link.ViewObject.ShapeMaterial = mat
-    return link
+    # =============================================================================
+    # 3. Build Assembly: chassis_core_assembly.FCStd
+    # =============================================================================
+    doc_asm_name = "chassis_core_assembly"
+    try:
+        App.closeDocument(doc_asm_name)
+    except Exception:
+        pass
+    doc_asm = App.newDocument(doc_asm_name)
+    fcstd_asm_path = f"{asm_dir}/chassis_core_assembly.FCStd"
+    doc_asm.saveAs(fcstd_asm_path)
+
+    doc_lo = App.openDocument(fcstd_lower_path)
+    doc_hi = App.openDocument(fcstd_upper_path)
+    doc_st = App.openDocument(f"{cots_dir}/standoff_m3x50_round.FCStd")
+    doc_pca = App.openDocument(f"{cots_dir}/pca9685_board.FCStd")
+    doc_hub = App.openDocument(f"{models_dir}/sensor_hub_board.FCStd")
+    doc_tca = App.openDocument(f"{cots_dir}/tca9548a_board.FCStd")
+    doc_bat = App.openDocument(f"{cots_dir}/battery_lipo_2s.FCStd")
+    doc_s_m2 = App.openDocument(f"{cots_dir}/screw_m2_button_head.FCStd")
+    doc_s_m25 = App.openDocument(f"{cots_dir}/screw_m25x5_button_head.FCStd")
+
+    asm_part = doc_asm.addObject("App::Part", "Chassis_Core_Assembly")
+    asm_part.Label = "Lasius Segmented Monocoque Central Core Assembly (v2)"
+    for o in asm_part.Origin.OutList:
+        if hasattr(o, "Visibility"):
+            o.Visibility = False
+    asm_part.Origin.Visibility = False
+    asm_part.Visibility = True
 
 
-COLOR_CORE_LO = (0.20, 0.22, 0.25)  # Anthracite Level 1 Lower Tub
-COLOR_CORE_HI = (0.25, 0.28, 0.32)  # Slate Grey Level 2 Upper Tub (subtle bionic contrast!)
-COLOR_METAL   = (0.76, 0.78, 0.82)  # Anodized Aluminum M3x50 Standoff Sleeves
-COLOR_BAT     = (0.85, 0.65, 0.10)  # Gold / Yellow 2S LiPo
+    def make_link(name, label, src_obj, placement, color=None, parent=asm_part):
+        link = doc_asm.addObject("App::Link", name)
+        link.Label = label
+        link.setLink(src_obj)
+        link.Placement = placement
+        parent.addObject(link)
+        link.Visibility = True
+        if hasattr(link, "ViewObject") and link.ViewObject is not None:
+            link.ViewObject.Visibility = True
+            if color:
+                link.ViewObject.OverrideMaterial = True
+                mat = link.ViewObject.ShapeMaterial
+                mat.DiffuseColor = color
+                link.ViewObject.ShapeMaterial = mat
+        return link
 
-# 1a. Monocoque Core Level 1 (Lower Battery & ToF Tub)
-make_link("Chassis_Core_Lower", "1a. Monocoque Core Level 1 — Lower Battery Tub", doc_lo.Chassis_Core_Lower, App.Placement(), COLOR_CORE_LO)
 
-# 1b. Monocoque Core Level 2 (Upper Electronics Tub)
-make_link("Chassis_Core_Upper", "1b. Monocoque Core Level 2 — Upper Electronics Tub", doc_hi.Chassis_Core_Upper, App.Placement(), COLOR_CORE_HI)
+    COLOR_CORE_LO = (0.20, 0.22, 0.25)  # Anthracite Level 1 Lower Tub
+    COLOR_CORE_HI = (0.25, 0.28, 0.32)  # Slate Grey Level 2 Upper Tub (subtle bionic contrast!)
+    COLOR_METAL   = (0.76, 0.78, 0.82)  # Anodized Aluminum M3x50 Standoff Sleeves
+    COLOR_BAT     = (0.85, 0.65, 0.10)  # Gold / Yellow 2S LiPo
 
-# 1c. 4x COTS M3 x 50 mm Round Metal Standoff Sleeves (Z = 2.65 .. 52.65 mm, 0.65 mm CFRP preload margin)
-st_grp = doc_asm.addObject("App::Part", "Core_Standoffs_M3x50")
-st_grp.Label = "1c. 4x M3 x 50 mm Metal Tie-Rod Standoff Sleeves (COTS)"
-for o in st_grp.Origin.OutList:
-    if hasattr(o, "Visibility"):
-        o.Visibility = False
-st_grp.Origin.Visibility = False
-st_grp.Visibility = True
-asm_part.addObject(st_grp)
+    # 1a. Monocoque Core Level 1 (Lower Battery & ToF Tub)
+    make_link("Chassis_Core_Lower", "1a. Monocoque Core Level 1 — Lower Battery Tub", doc_lo.Chassis_Core_Lower, App.Placement(), COLOR_CORE_LO)
 
-for tag, (sx, sy) in zip(["FL", "FR", "RL", "RR"], STANDOFFS):
-    make_link(
-        f"Standoff_M3x50_{tag}",
-        f"M3x50 Round Standoff Sleeve {tag} (COTS)",
-        doc_st.Standoff_M3x50_Round,
-        App.Placement(App.Vector(sx, sy, 2.65), App.Rotation()),
-        COLOR_METAL,
-        parent=st_grp,
-    )
+    # 1b. Monocoque Core Level 2 (Upper Electronics Tub)
+    make_link("Chassis_Core_Upper", "1b. Monocoque Core Level 2 — Upper Electronics Tub", doc_hi.Chassis_Core_Upper, App.Placement(), COLOR_CORE_HI)
 
-# 2. Front PCA9685 Board at X = +43.25 mm, Y = -7.00 mm, Z = Z_DECK_TOP + 2.00 mm (+4 mm DuPont plug room!)
-z_pcb = Z_DECK_TOP + 2.00
-p_pca_front = App.Placement(App.Vector(43.25, -7.00, z_pcb), App.Rotation(App.Vector(0, 0, 1), 0.0))
-make_link("Board_PCA9685_Left", "2. PCA9685 Front (Horizontal, Pins +Y Left, Clamps UP)", doc_pca.PCA9685_Board, p_pca_front, None)
+    # 1c. 4x COTS M3 x 50 mm Round Metal Standoff Sleeves (Z = 2.65 .. 52.65 mm, 0.65 mm CFRP preload margin)
+    st_grp = doc_asm.addObject("App::Part", "Core_Standoffs_M3x50")
+    st_grp.Label = "1c. 4x M3 x 50 mm Metal Tie-Rod Standoff Sleeves (COTS)"
+    for o in st_grp.Origin.OutList:
+        if hasattr(o, "Visibility"):
+            o.Visibility = False
+    st_grp.Origin.Visibility = False
+    st_grp.Visibility = True
+    asm_part.addObject(st_grp)
 
-# 3. Rear PCA9685 Board at X = -43.25 mm, Y = +7.00 mm, Z = z_pcb (180° point-symmetric around Sensor Hub!)
-p_pca_rear = App.Placement(App.Vector(-43.25, 7.00, z_pcb), App.Rotation(App.Vector(0, 0, 1), 180.0))
-make_link("Board_PCA9685_Right", "3. PCA9685 Rear (Horizontal, Pins -Y Right, Clamps UP)", doc_pca.PCA9685_Board, p_pca_rear, None)
-
-# 4. Sensor Hub & 3.3V/GND Distribution Carrier Board seated on Intermediate Deck bosses
-p_hub = App.Placement(App.Vector(0.0, 0.0, z_pcb), App.Rotation())
-make_link("Board_Sensor_Hub", "4. Sensor Hub & 3.3V/GND Distribution Carrier Board", doc_hub.Sensor_Hub_Board, p_hub, None)
-
-# 5. TCA9548A Multiplexer seated in Hub Female Sockets (elevated +7.00 mm above Hub)
-r_tca = App.Rotation(App.Vector(0, 0, 1), 90.0)
-p_tca = App.Placement(App.Vector(0.0, 0.0, z_pcb + 7.00), r_tca)
-make_link("Board_TCA9548A", "5. TCA9548A I2C Multiplexer (Seated in Hub Sockets)", doc_tca.TCA9548A_Board, p_tca, None)
-
-# 6. 2S LiPo Battery Pack positioned Forward-Center for CoG balance against rear Top-Deck UBECs
-p_bat = App.Placement(App.Vector(36.00, 0.0, 3.75), App.Rotation())
-make_link("Battery_LiPo_2S", "6. 2S 7.4V LiPo Battery Pack (CoG-Balanced Front-Center, Ovonic 72x33x18mm)", doc_bat.Battery_LiPo_2S, p_bat, None)
-
-# 7. 10x Core Intermediate-Deck PCB Mounting Screws (8x ISO 7380 M2x5 PCA9685 + 2x ISO 7380 M2.5x5 Sensor Hub)
-pcb_scr_grp = doc_asm.addObject("App::Part", "Core_PCB_Screws")
-pcb_scr_grp.Label = "7. 10x Core PCB Screws (8x ISO 7380 M2x5 PCA9685 + 2x M2.5x5 Sensor Hub)"
-for o in pcb_scr_grp.Origin.OutList:
-    if hasattr(o, "Visibility"):
-        o.Visibility = False
-pcb_scr_grp.Origin.Visibility = False
-pcb_scr_grp.Visibility = True
-asm_part.addObject(pcb_scr_grp)
-
-z_scr_pcb = z_pcb + 1.62  # 0.02 mm above 1.60 mm PCB top (29.62 mm -> tip at 24.62 mm, clear of Level 1!)
-COLOR_STEEL = (0.78, 0.80, 0.84)
-for side_tag, cx, cy in [("Left", +43.25, -7.00), ("Right", -43.25, +7.00)]:
-    for idx, (dx, dy) in enumerate([(+28.0, +9.5), (+28.0, -9.5), (-28.0, +9.5), (-28.0, -9.5)], start=1):
+    for tag, (sx, sy) in zip(["FL", "FR", "RL", "RR"], STANDOFFS):
         make_link(
-            f"PCA9685_{side_tag}_Screw_M2_{idx}",
-            f"PCA9685 {side_tag} Screw #{idx} (ISO 7380 M2x5)",
-            doc_s_m2.M2_Linsenkopfschraube,
-            App.Placement(App.Vector(cx + dx, cy + dy, z_scr_pcb), App.Rotation()),
+            f"Standoff_M3x50_{tag}",
+            f"M3x50 Round Standoff Sleeve {tag} (COTS)",
+            doc_st.Standoff_M3x50_Round,
+            App.Placement(App.Vector(sx, sy, 2.65), App.Rotation()),
+            COLOR_METAL,
+            parent=st_grp,
+        )
+
+    # 2. Front PCA9685 Board at X = +43.25 mm, Y = -7.00 mm, Z = Z_DECK_TOP + 2.00 mm (+4 mm DuPont plug room!)
+    z_pcb = Z_DECK_TOP + 2.00
+    p_pca_front = App.Placement(App.Vector(43.25, -7.00, z_pcb), App.Rotation(App.Vector(0, 0, 1), 0.0))
+    make_link("Board_PCA9685_Left", "2. PCA9685 Front (Horizontal, Pins +Y Left, Clamps UP)", doc_pca.PCA9685_Board, p_pca_front, None)
+
+    # 3. Rear PCA9685 Board at X = -43.25 mm, Y = +7.00 mm, Z = z_pcb (180° point-symmetric around Sensor Hub!)
+    p_pca_rear = App.Placement(App.Vector(-43.25, 7.00, z_pcb), App.Rotation(App.Vector(0, 0, 1), 180.0))
+    make_link("Board_PCA9685_Right", "3. PCA9685 Rear (Horizontal, Pins -Y Right, Clamps UP)", doc_pca.PCA9685_Board, p_pca_rear, None)
+
+    # 4. Sensor Hub & 3.3V/GND Distribution Carrier Board seated on Intermediate Deck bosses
+    p_hub = App.Placement(App.Vector(0.0, 0.0, z_pcb), App.Rotation())
+    make_link("Board_Sensor_Hub", "4. Sensor Hub & 3.3V/GND Distribution Carrier Board", doc_hub.Sensor_Hub_Board, p_hub, None)
+
+    # 5. TCA9548A Multiplexer seated in Hub Female Sockets (elevated +7.00 mm above Hub)
+    r_tca = App.Rotation(App.Vector(0, 0, 1), 90.0)
+    p_tca = App.Placement(App.Vector(0.0, 0.0, z_pcb + 7.00), r_tca)
+    make_link("Board_TCA9548A", "5. TCA9548A I2C Multiplexer (Seated in Hub Sockets)", doc_tca.TCA9548A_Board, p_tca, None)
+
+    # 6. 2S LiPo Battery Pack positioned Forward-Center for CoG balance against rear Top-Deck UBECs
+    p_bat = App.Placement(App.Vector(36.00, 0.0, 3.75), App.Rotation())
+    make_link("Battery_LiPo_2S", "6. 2S 7.4V LiPo Battery Pack (CoG-Balanced Front-Center, Ovonic 72x33x18mm)", doc_bat.Battery_LiPo_2S, p_bat, None)
+
+    # 7. 10x Core Intermediate-Deck PCB Mounting Screws (8x ISO 7380 M2x5 PCA9685 + 2x ISO 7380 M2.5x5 Sensor Hub)
+    pcb_scr_grp = doc_asm.addObject("App::Part", "Core_PCB_Screws")
+    pcb_scr_grp.Label = "7. 10x Core PCB Screws (8x ISO 7380 M2x5 PCA9685 + 2x M2.5x5 Sensor Hub)"
+    for o in pcb_scr_grp.Origin.OutList:
+        if hasattr(o, "Visibility"):
+            o.Visibility = False
+    pcb_scr_grp.Origin.Visibility = False
+    pcb_scr_grp.Visibility = True
+    asm_part.addObject(pcb_scr_grp)
+
+    z_scr_pcb = z_pcb + 1.62  # 0.02 mm above 1.60 mm PCB top (29.62 mm -> tip at 24.62 mm, clear of Level 1!)
+    COLOR_STEEL = (0.78, 0.80, 0.84)
+    for side_tag, cx, cy in [("Left", +43.25, -7.00), ("Right", -43.25, +7.00)]:
+        for idx, (dx, dy) in enumerate([(+28.0, +9.5), (+28.0, -9.5), (-28.0, +9.5), (-28.0, -9.5)], start=1):
+            make_link(
+                f"PCA9685_{side_tag}_Screw_M2_{idx}",
+                f"PCA9685 {side_tag} Screw #{idx} (ISO 7380 M2x5)",
+                doc_s_m2.M2_Linsenkopfschraube,
+                App.Placement(App.Vector(cx + dx, cy + dy, z_scr_pcb), App.Rotation()),
+                COLOR_STEEL,
+                parent=pcb_scr_grp,
+            )
+    for idx, hy in enumerate((+13.00, -13.00), start=1):
+        make_link(
+            f"Sensor_Hub_Screw_M25_{idx}",
+            f"Sensor Hub Screw #{idx} (ISO 7380 M2.5x5)",
+            doc_s_m25.M25x5_Linsenkopfschraube,
+            App.Placement(App.Vector(0.0, hy, z_scr_pcb), App.Rotation()),
             COLOR_STEEL,
             parent=pcb_scr_grp,
         )
-for idx, hy in enumerate((+13.00, -13.00), start=1):
-    make_link(
-        f"Sensor_Hub_Screw_M25_{idx}",
-        f"Sensor Hub Screw #{idx} (ISO 7380 M2.5x5)",
-        doc_s_m25.M25x5_Linsenkopfschraube,
-        App.Placement(App.Vector(0.0, hy, z_scr_pcb), App.Rotation()),
-        COLOR_STEEL,
-        parent=pcb_scr_grp,
-    )
 
-doc_asm.recompute()
-doc_asm.save()
-print(f"✔ Saved Segmented Monocoque Assembly -> {fcstd_asm_path}")
+    doc_asm.recompute()
+    doc_asm.save()
+    print(f"✔ Saved Segmented Monocoque Assembly -> {fcstd_asm_path}")
 
-# Verify 0.0000 mm^3 collisions across ALL components (Lower, Upper, 4x Standoffs, PCBs, LiPo, PCB Screws)
-mating_pairs = {
-    ("Board_Sensor_Hub", "Board_TCA9548A"),
-    ("Board_TCA9548A", "Board_Sensor_Hub"),
-    # Intentional self-tapping thread bite into Upper Intermediate Deck PETG pilot bores (still checks ALL PCBs, headers & Lower!)
-    ("Core_PCB_Screws", "Chassis_Core_Upper"),
-    ("Chassis_Core_Upper", "Core_PCB_Screws"),
-}
+    # Verify 0.0000 mm^3 collisions across ALL components (Lower, Upper, 4x Standoffs, PCBs, LiPo, PCB Screws)
+    mating_pairs = {
+        ("Board_Sensor_Hub", "Board_TCA9548A"),
+        ("Board_TCA9548A", "Board_Sensor_Hub"),
+        # Intentional self-tapping thread bite into Upper Intermediate Deck PETG pilot bores (still checks ALL PCBs, headers & Lower!)
+        ("Core_PCB_Screws", "Chassis_Core_Upper"),
+        ("Chassis_Core_Upper", "Core_PCB_Screws"),
+    }
 
-items = [(o.Name, o.Shape) for o in asm_part.Group if hasattr(o, "Shape") and not o.Shape.isNull()]
-max_coll = 0.0
-for i in range(len(items)):
-    for j in range(i + 1, len(items)):
-        n1, s1 = items[i]
-        n2, s2 = items[j]
-        if (n1, n2) in mating_pairs:
-            continue
-        if s1.BoundBox.intersect(s2.BoundBox):
-            v = s1.common(s2).Volume
-            if v > 1e-4:
-                print(f"  ❌ COLLISION {n1} <-> {n2}: {v:.4f} mm^3")
-                max_coll = max(max_coll, v)
-if max_coll <= 1e-4:
-    print("  ✅ ZERO COLLISIONS in chassis_core_assembly.FCStd (0.0000 mm^3)!")
+    items = [(o.Name, o.Shape) for o in asm_part.Group if hasattr(o, "Shape") and not o.Shape.isNull()]
+    max_coll = 0.0
+    for i in range(len(items)):
+        for j in range(i + 1, len(items)):
+            n1, s1 = items[i]
+            n2, s2 = items[j]
+            if (n1, n2) in mating_pairs:
+                continue
+            if s1.BoundBox.intersect(s2.BoundBox):
+                v = s1.common(s2).Volume
+                if v > 1e-4:
+                    print(f"  ❌ COLLISION {n1} <-> {n2}: {v:.4f} mm^3")
+                    max_coll = max(max_coll, v)
+    if max_coll <= 1e-4:
+        print("  ✅ ZERO COLLISIONS in chassis_core_assembly.FCStd (0.0000 mm^3)!")
 
-os._exit(0)
+
+if __name__ == "__main__" or (len(sys.argv) > 1 and os.path.basename(sys.argv[1]) == "generate_chassis_core.py"):
+    run_generation()
+    os._exit(0)

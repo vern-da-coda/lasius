@@ -78,6 +78,65 @@ def make_rounded_rect_solid(x_min, x_max, y_min, y_max, r_corner, z_min, z_max):
     return face.extrude(App.Vector(0.0, 0.0, z_max - z_min))
 
 
+STANDARD_CHAMFER = 0.50  # Lasius v2 Style Guide §4.2 standard 0.50 mm x 45° chamfer
+
+
+def apply_convex_chamfer(solid, label, size, pred):
+    """Safely applies a 45° chamfer to strictly convex sharp edges matching pred(e, mid, bb).
+    Uses exact O(1) analytical dihedral convexity from FreeCAD outward normals + face wire orientation.
+    """
+    edges = []
+    for e in solid.Edges:
+        faces = solid.ancestorsOfType(e, Part.Face)
+        if len(faces) != 2:
+            continue
+        p_mid = 0.5 * (e.FirstParameter + e.LastParameter)
+        mid = e.valueAt(p_mid)
+        bb = e.BoundBox
+        if not pred(e, mid, bb):
+            continue
+        try:
+            f1, f2 = faces[0], faces[1]
+            u1, v1 = f1.Surface.parameter(mid)
+            n1 = f1.normalAt(u1, v1)
+            u2, v2 = f2.Surface.parameter(mid)
+            n2 = f2.normalAt(u2, v2)
+            ang = math.degrees(math.acos(max(-1.0, min(1.0, n1.dot(n2)))))
+            if ang < 25.0:
+                continue
+            e_ori = None
+            for w in f1.Wires:
+                for we in w.Edges:
+                    if we.isSame(e):
+                        e_ori = we.Orientation
+                        break
+                if e_ori is not None:
+                    break
+            if e_ori is None:
+                continue
+            t_vec = e.tangentAt(p_mid)
+            if t_vec.Length < 1e-6:
+                continue
+            t_vec.normalize()
+            if e_ori == "Reversed":
+                t_vec = -t_vec
+            # b1 = n1 x t_vec points into face f1; edge is strictly convex iff b1 . n2 < 0
+            if n1.cross(t_vec).dot(n2) < -1e-4:
+                edges.append(e)
+        except Exception:
+            continue
+    if not edges:
+        print(f"  [WARN] {label}: 0 edges matched")
+        return solid
+    cand = solid.makeChamfer(size, edges)
+    if not cand.isValid() or len(cand.Solids) != 1:
+        raise RuntimeError(
+            f"Chamfer '{label}' ({len(edges)} edges @ {size} mm) invalid: valid={cand.isValid()}, solids={len(cand.Solids)}"
+        )
+    print(f"  ✔ Chamfer {label}: {len(edges)} edges @ {size:.2f} mm x 45°")
+    return cand
+
+
 # Coordinate conventions:
 z_top = -0.02
 z_floor = -10.00
@@ -161,8 +220,36 @@ def build_belly_frame():
     frame_solid = frame_solid.cut(wire_slot)
 
     # 1.5 Front-Center Battery Service Hatch Aperture in Frame Floor (X in [-40.0, +76.0], Y in [-19.5, +19.5])
+    #     Includes exact analytical 0.50 mm x 45° bottom-mouth chamfer along -X, -Y and front-lower lip
+    #     (keeps +Y filament hinge rail & thin front ramp crest 100% untouched!).
     hatch_aperture = make_rounded_rect_solid(-40.0, 76.0, -19.5, 19.5, 4.5, z_floor - 2.0, z_cavity_floor + 0.1)
     frame_solid = frame_solid.cut(hatch_aperture)
+
+    def _make_rounded_rect_wire(x_min, x_max, y_min, y_max, r_corner, z_val):
+        dx = x_max - x_min
+        dy = y_max - y_min
+        r_corner = min(r_corner, dx / 2.0 - 0.1, dy / 2.0 - 0.1)
+        k = r_corner * (1.0 - 1.0 / math.sqrt(2.0))
+        pts = [
+            (x_min + r_corner, y_max), (x_max - r_corner, y_max), (x_max - k, y_max - k), (x_max, y_max - r_corner),
+            (x_max, y_min + r_corner), (x_max - k, y_min + k), (x_max - r_corner, y_min), (x_min + r_corner, y_min),
+            (x_min + k, y_min + k), (x_min, y_min + r_corner), (x_min, y_max - r_corner), (x_min + k, y_max - k),
+        ]
+        v = [App.Vector(px, py, z_val) for px, py in pts]
+        return Part.Wire([
+            Part.makeLine(v[0], v[1]), Part.Edge(Part.ArcOfCircle(v[1], v[2], v[3])),
+            Part.makeLine(v[3], v[4]), Part.Edge(Part.ArcOfCircle(v[4], v[5], v[6])),
+            Part.makeLine(v[6], v[7]), Part.Edge(Part.ArcOfCircle(v[7], v[8], v[9])),
+            Part.makeLine(v[9], v[10]), Part.Edge(Part.ArcOfCircle(v[10], v[11], v[0])),
+        ])
+
+    # Exact 0.50 mm x 45° mouth flare (widened by +1.00 mm at z_floor-0.50 -> +0.50 mm at z_floor -> 0.00 at z_floor+0.50;
+    # +Y stays fixed at +19.50 so filament hinge knuckles & pockets are never touched!)
+    w_hm_bot = _make_rounded_rect_wire(-41.00, 76.00, -20.50, 19.50, 5.50, z_floor - 0.50)
+    w_hm_top = _make_rounded_rect_wire(-40.00, 76.00, -19.50, 19.50, 4.50, z_floor + 0.50)
+    hatch_mouth_chamfer = Part.makeLoft([w_hm_bot, w_hm_top], True, True)
+    frame_solid = frame_solid.cut(hatch_mouth_chamfer)
+    print(f"  ✔ Chamfer Belly_Pan hatch aperture mouth (analytical loft): -X/-Y rim @ {STANDARD_CHAMFER:.2f} mm x 45°")
 
     # Cut clearance pockets in frame for the hatch knuckle lugs:
     for x1, x2 in HATCH_LUGS:
@@ -214,6 +301,69 @@ def build_belly_frame():
         frame_solid = frame_solid.cut(sock_cav)
 
     frame_solid = frame_solid.removeSplitter()
+
+    # 1.10 Lasius v2 Standard 0.50 mm x 45° Protective & Tactile Chamfers
+    #      Strictly avoids Z = -0.02 CFRP mating face, M3 countersinks, snap-fit sockets,
+    #      and +Y filament hinge rail / pockets!
+    m3_pts = [(-45.0, -30.0), (-45.0, 30.0), (45.0, -30.0), (45.0, 30.0)]
+
+    def _clear_of_m3(m):
+        return all(math.hypot(m.x - sx, m.y - sy) > 4.5 for sx, sy in m3_pts)
+
+    def _clear_of_dock_bores(m):
+        return all(math.hypot(m.x - dx, m.y - dy) > 3.6 for dx, dy in dock_pts)
+
+    # (a) Outer flange underside & 4x standoff ear rims (Z = -2.40)
+    frame_solid = apply_convex_chamfer(
+        frame_solid,
+        "Belly_Pan outer flange underside",
+        STANDARD_CHAMFER,
+        lambda e, m, bb: bb.ZLength < 0.05 and abs(m.z - (-2.40)) < 0.05 and _clear_of_m3(m),
+    )
+
+    # (b) Outer boat-hull bottom perimeter + 30° front/rear approach ramp side rims + 4x docking boss outer rims
+    frame_solid = apply_convex_chamfer(
+        frame_solid,
+        "Belly_Pan boat-hull bottom & approach ramps",
+        STANDARD_CHAMFER,
+        lambda e, m, bb: _clear_of_dock_bores(m) and (
+            (
+                bb.ZLength < 0.05
+                and abs(m.z - z_floor) < 0.05
+                and (abs(m.y) > 22.0 or abs(m.x) > 77.0)
+            )
+            or (
+                abs(m.x) > 71.8
+                and m.z > z_floor + 0.05
+                and m.z < -2.45
+                and abs(m.y) > 22.0
+            )
+        ),
+    )
+
+    # (c) ToF sensor protective bezel bottom outer & inner rims (Z = -11.50)
+    frame_solid = apply_convex_chamfer(
+        frame_solid,
+        "Belly_Pan ToF bezel rims",
+        STANDARD_CHAMFER,
+        lambda e, m, bb: bb.ZLength < 0.05
+        and abs(m.z - (z_floor - 1.50)) < 0.05
+        and abs(m.x - x_tof) <= 9.5
+        and abs(m.y) <= 8.0,
+    )
+
+    # (d) Rear dual glide runner bottom rims (Z = -11.20)
+    frame_solid = apply_convex_chamfer(
+        frame_solid,
+        "Belly_Pan rear glide runners",
+        STANDARD_CHAMFER,
+        lambda e, m, bb: bb.ZLength < 0.05
+        and abs(m.z - (z_floor - 1.20)) < 0.05
+        and -69.0 <= m.x <= -44.0
+        and abs(abs(m.y) - 16.0) <= 2.0,
+    )
+
+    frame_solid = frame_solid.removeSplitter()
     return frame_solid
 
 
@@ -222,7 +372,14 @@ def build_belly_frame():
 # =============================================================================
 def build_battery_hatch():
     # 2.1 Base Plate matching aperture [-40.0, +76.0] with 0.8 mm clearance in X, 0.5 mm in Y
+    #     Apply Lasius v2 standard 0.50 mm x 45° bottom perimeter chamfer cleanly before adding latch/hinge!
     hatch_base = make_rounded_rect_solid(-39.2, 75.2, -19.0, 19.0, 4.0, z_floor, z_cavity_floor)
+    hatch_base = apply_convex_chamfer(
+        hatch_base,
+        "Battery_Hatch outer bottom perimeter",
+        STANDARD_CHAMFER,
+        lambda e, m, bb: bb.ZLength < 0.05 and abs(m.z - z_floor) < 0.05,
+    )
 
     # 2.2 Internal Battery Cradle Rim (Z = -7.60 .. -3.50 mm)
     hatch_rim = make_rounded_rect_solid(-39.2, 75.2, -19.0, 19.0, 4.0, z_cavity_floor, -3.50)
@@ -259,6 +416,39 @@ def build_battery_hatch():
     for ry in [-12.0, 12.0]:
         rib = make_rounded_rect_solid(-32.0, 68.0, ry - 1.4, ry + 1.4, 1.2, z_floor - 1.00, z_floor)
         hatch_solid = hatch_solid.fuse(rib)
+
+    hatch_solid = hatch_solid.removeSplitter()
+
+    # 2.6 Lasius v2 Standard 0.50 mm x 45° Protective & Tactile Chamfers on Glide Ribs, Pull Tab & Cradle Rim
+    #     Strictly avoids +Y filament hinge knuckles/pockets and -Y snap-latch lip!
+    # (a) Bottom protective glide ribs (Z = -11.00)
+    hatch_solid = apply_convex_chamfer(
+        hatch_solid,
+        "Battery_Hatch bottom glide ribs",
+        STANDARD_CHAMFER,
+        lambda e, m, bb: bb.ZLength < 0.05
+        and abs(m.z - (z_floor - 1.00)) < 0.05
+        and abs(abs(m.y) - 12.0) <= 2.0,
+    )
+
+    # (b) Ergonomic snap-latch pull tab bottom rim (Z = -11.20)
+    hatch_solid = apply_convex_chamfer(
+        hatch_solid,
+        "Battery_Hatch pull tab rim",
+        STANDARD_CHAMFER,
+        lambda e, m, bb: bb.ZLength < 0.05
+        and abs(m.z - (z_floor - 1.20)) < 0.05
+        and 11.5 <= m.x <= 24.5
+        and -21.5 <= m.y <= -17.5,
+    )
+
+    # (c) Internal battery cradle rim top lead-in (Z = -3.50, 1.50 mm wall -> 0.45 mm x 45° leaves 0.60 mm flat top)
+    hatch_solid = apply_convex_chamfer(
+        hatch_solid,
+        "Battery_Hatch inner cradle rim top",
+        0.45,
+        lambda e, m, bb: bb.ZLength < 0.05 and abs(m.z - (-3.50)) < 0.05,
+    )
 
     hatch_solid = hatch_solid.removeSplitter()
     return hatch_solid

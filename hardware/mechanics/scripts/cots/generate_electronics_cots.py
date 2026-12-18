@@ -683,11 +683,14 @@ def build_ads1115():
     _add_feat(doc, part, "ADS1115_IC", "ADS1115 MSOP-10 ADC IC (Black)", ic, COLOR_IC_BLACK)
 
     # 2. 10-Pin Header via App::Link to `header_pin_1x10.FCStd`
+    #    Option 1a (Femur v2.1): Blue component side (IC + silkscreen) faces UP (+Z) under the viewing
+    #    windows while the 10-pin 2.54 mm header is soldered facing DOWN (-Z) toward the Femur Ventral
+    #    Cable Port -> Collar Z in [-2.50, 0.00], mating pins Z in [-8.50, -2.50], solder tails Z in [1.60, 3.00].
     doc_hdr = App.openDocument(f"{cots_models_dir}/header_pin_1x10.FCStd")
     lnk_hdr = doc.addObject("App::Link", "Header_10Pin")
-    lnk_hdr.Label = "10-Pin Header (2.54 mm, COTS)"
+    lnk_hdr.Label = "10-Pin Header Downward (-Z, 2.54 mm, COTS)"
     lnk_hdr.setLink(doc_hdr.Header)
-    lnk_hdr.Placement = App.Placement(App.Vector(0.00, -6.35, 1.60), App.Rotation())
+    lnk_hdr.Placement = App.Placement(App.Vector(0.00, -6.35, 0.00), App.Rotation(App.Vector(1, 0, 0), 180.0))
     part.addObject(lnk_hdr)
 
     doc.recompute()
