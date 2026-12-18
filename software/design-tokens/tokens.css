@@ -1,0 +1,67 @@
+/**
+ * Lasius HyperBionic Design Tokens
+ * Central style variables for Lasius Web Interfaces (Blog, Dashboard, Viewers)
+ */
+
+:root {
+  /* Tiefen-Ebenen / Void & Panels */
+  --lasius-void: #0a0b0f;
+  --lasius-panel: #12141c;
+  --lasius-surface: #191c28;
+  --lasius-elevated: #222636;
+  --lasius-elevated-hover: #2b3044;
+
+  /* Rauchglas / Translucent Canopy */
+  --lasius-glass-panel: rgba(18, 20, 28, 0.78);
+  --lasius-glass-blur: blur(16px);
+  --lasius-glass-canopy: rgba(30, 41, 59, 0.55);
+
+  /* Kanten & Fasen */
+  --lasius-border-subtle: rgba(255, 255, 255, 0.08);
+  --lasius-border-medium: #2a2e42;
+  --lasius-border-accent: rgba(14, 165, 233, 0.4);
+  --lasius-border-amber: rgba(245, 158, 11, 0.35);
+
+  /* Bionic / Kinematik (Primary Accent) */
+  --lasius-cyan-primary: #0ea5e9;
+  --lasius-cyan-glow: #38bdf8;
+  --lasius-cyan-dim: rgba(14, 165, 233, 0.12);
+  --lasius-cyan-bright: #7dd3fc;
+
+  /* Hardware / Mechanik / Caution (Secondary Accent) */
+  --lasius-amber-primary: #f59e0b;
+  --lasius-amber-glow: #fbbf24;
+  --lasius-amber-dim: rgba(245, 158, 11, 0.12);
+
+  /* Telemetrie / Live-Status (Pulse) */
+  --lasius-green-live: #10b981;
+  --lasius-green-glow: #34d399;
+  --lasius-green-dim: rgba(16, 185, 129, 0.12);
+
+  /* Warning & Alert */
+  --lasius-red-alert: #ef4444;
+  --lasius-red-glow: #f87171;
+  --lasius-red-dim: rgba(239, 68, 68, 0.12);
+
+  /* Textkontraste & Typografie */
+  --lasius-text-pure: #ffffff;
+  --lasius-text-high: #f1f5f9;
+  --lasius-text-med: #cbd5e1;
+  --lasius-text-low: #80889f;
+
+  /* Typo Stacks */
+  --lasius-font-sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+  --lasius-font-mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+
+  /* Bionische Radien */
+  --lasius-radius-xs: 4px;
+  --lasius-radius-sm: 8px;
+  --lasius-radius-md: 12px;
+  --lasius-radius-lg: 16px;
+  --lasius-radius-full: 9999px;
+
+  /* Transitions */
+  --lasius-transition-fast: 0.15s cubic-bezier(0.16, 1, 0.3, 1);
+  --lasius-transition-normal: 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  --lasius-transition-smooth: 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+}
