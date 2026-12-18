@@ -237,7 +237,7 @@ sim = [
 [package.metadata]
 requires-dist = [
     { name = "gymnasium", marker = "extra == 'sim'", specifier = ">=1.0.0" },
-    { name = "mujoco", marker = "extra == 'sim'", specifier = ">=3.0.0" },
+    { name = "mujoco", marker = "extra == 'sim'", specifier = ">=3.2.0" },
     { name = "pybullet", marker = "extra == 'sim'", specifier = ">=3.2.5" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=8.0" },
     { name = "pyyaml", specifier = ">=6.0" },

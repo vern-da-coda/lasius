@@ -124,6 +124,7 @@ class LasiusGymEnv(gym.Env):
         use_tof_grid: bool = False,
         actuator_config: Optional[ActuatorConfig] = None,
         resample_command_steps: int = 250,
+        step_height_mm: float = 30.0,
     ):
         super().__init__()
 
@@ -163,6 +164,7 @@ class LasiusGymEnv(gym.Env):
         self.enable_pushes = bool(enable_pushes)
         self.use_tof_grid = bool(use_tof_grid)
         self.resample_command_steps = int(resample_command_steps)
+        self.step_height_mm = float(step_height_mm)
 
         # Step count & episode tracking
         self.step_count = 0
@@ -184,7 +186,7 @@ class LasiusGymEnv(gym.Env):
             walk_x=0.0,
             walk_y=0.0,
             step_length=40.0,
-            step_height=30.0,
+            step_height=self.step_height_mm,
             gait_speed=1.0,
             smooth_transitions=True,
         )

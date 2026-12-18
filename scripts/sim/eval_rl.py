@@ -76,6 +76,7 @@ def run_episode(
     use_tof_grid: bool,
     headless: bool,
     verbose: bool = True,
+    step_height_mm: float = 30.0,
 ) -> Dict[str, Any]:
     """Executes one evaluation episode and returns structured telemetry metrics."""
     is_numpy_runner = isinstance(model, ResidualPolicyRunner)
@@ -93,6 +94,7 @@ def run_episode(
             domain_randomization=domain_randomization,
             enable_pushes=enable_pushes,
             use_tof_grid=use_tof_grid,
+            step_height_mm=step_height_mm,
         )
 
     venv = DummyVecEnv([_make])
@@ -201,6 +203,7 @@ def run_ab_benchmark(
     use_tof_grid: bool,
     max_steps: int,
     seed: int,
+    step_height_mm: float = 30.0,
 ) -> None:
     """Runs a reproducible A/B benchmark suite comparing Baseline OmniGait vs. PPO v2."""
     scenarios = [
@@ -244,6 +247,7 @@ def run_ab_benchmark(
             use_tof_grid=use_tof_grid,
             headless=True,
             verbose=False,
+            step_height_mm=step_height_mm,
         )
         res_ppo = run_episode(
             model=model,
@@ -261,6 +265,7 @@ def run_ab_benchmark(
             use_tof_grid=use_tof_grid,
             headless=True,
             verbose=False,
+            step_height_mm=step_height_mm,
         )
 
         base_rewards.append(res_base["total_reward"])
@@ -307,6 +312,7 @@ def main() -> None:
     parser.add_argument("--pushes", action="store_true", help="Enable lateral push perturbations during evaluation")
     parser.add_argument("--ideal-servos", action="store_true", help="Disable realistic NR-645 servo lag/torque model")
     parser.add_argument("--use-tof-grid", action="store_true", help="Include 3x3 belly ToF grid (+9 obs dims)")
+    parser.add_argument("--step-height", type=float, default=None, help="Override OmniGait base step height in mm (defaults to model metadata or 30.0)")
     parser.add_argument("--adaptive-gate", action="store_true", help="Enable IMU tilt/rate adaptive residual gate (damps flat-ground jitter)")
     parser.add_argument("--headless", action="store_true", help="Run without PyBullet 3D GUI")
     parser.add_argument("--seed", type=int, default=42)
@@ -355,6 +361,7 @@ def main() -> None:
     action_mode = args.action_mode or meta.get("action_mode", "residual")
     realistic_servos = (not args.ideal_servos) if args.ideal_servos else bool(meta.get("realistic_servos", True))
     use_tof_grid = args.use_tof_grid or bool(meta.get("use_tof_grid", False))
+    step_height_mm = args.step_height if args.step_height is not None else float(meta.get("step_height_mm", 30.0))
 
     if args.compare:
         if model is None:
@@ -369,6 +376,7 @@ def main() -> None:
             use_tof_grid=use_tof_grid,
             max_steps=args.max_steps,
             seed=args.seed,
+            step_height_mm=step_height_mm,
         )
         return
 
@@ -401,6 +409,7 @@ def main() -> None:
                 use_tof_grid=use_tof_grid,
                 headless=args.headless,
                 verbose=True,
+                step_height_mm=step_height_mm,
             )
             status = "✔ abgeschlossen" if res["survived"] else "⚠️ instabil/umgekippt"
             print(

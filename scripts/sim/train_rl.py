@@ -106,6 +106,7 @@ def make_env_fn(
     fixed_command=None,
     render_mode: Optional[str] = None,
     render_speed: float = 0.0,
+    step_height_mm: float = 30.0,
 ):
     def _init():
         env = LasiusGymEnv(
@@ -120,6 +121,7 @@ def make_env_fn(
             use_tof_grid=use_tof_grid,
             max_episode_steps=max_episode_steps,
             fixed_command=fixed_command,
+            step_height_mm=step_height_mm,
         )
         if render_mode == "human" and render_speed > 0.0:
             env = RenderPacingWrapper(env, speed=render_speed)
@@ -258,6 +260,7 @@ def main() -> None:
     parser.add_argument("--no-pushes", action="store_true", help="Disable lateral push perturbations")
     parser.add_argument("--ideal-servos", action="store_true", help="Disable realistic NR-645 servo lag/torque model")
     parser.add_argument("--use-tof-grid", action="store_true", help="Include 3x3 VL53L5CX belly ToF grid (+9 obs dims)")
+    parser.add_argument("--step-height", type=float, default=30.0, help="OmniGait base step height in mm (default: 30.0)")
     parser.add_argument("--max-episode-steps", type=int, default=600, help="Episode horizon in 50 Hz steps (default: 600 = 12s)")
     parser.add_argument("--lr", type=float, default=1.5e-4, help="Initial PPO learning rate (default: 1.5e-4)")
     parser.add_argument("--ent-coef", type=float, default=0.0, help="PPO entropy coefficient (default: 0.0)")
@@ -328,6 +331,7 @@ def main() -> None:
     print(f"Realistic Servos:    {realistic_servos} (NR-645: tau=75ms, 350°/s, 1.1 Nm)")
     print(f"Domain Random.:      {use_dr} | Push Perturbations: {use_pushes}")
     print(f"Observation Mode:    {'80-dim (Proprio + 3x3 ToF)' if args.use_tof_grid else '71-dim (Proprio + 6x Foot Contacts)'}")
+    print(f"Base Step Height:    {args.step_height:.1f} mm")
     print(f"Parallel Envs:       {args.n_envs} | Timesteps: {args.timesteps:,}")
     print(f"Eval Benchmark:      {args.terrain} @ diff={eval_difficulty:.2f} every {args.eval_freq:,} steps")
     print(f"Save Dir:            {save_dir}")
@@ -346,6 +350,7 @@ def main() -> None:
         "domain_randomization": use_dr,
         "enable_pushes": use_pushes,
         "use_tof_grid": args.use_tof_grid,
+        "step_height_mm": args.step_height,
         "max_episode_steps": args.max_episode_steps,
         "timesteps": args.timesteps,
         "n_envs": args.n_envs,
@@ -370,6 +375,7 @@ def main() -> None:
             rank=i,
             render_mode="human" if (args.render and i == 0) else None,
             render_speed=train_render_speed if (args.render and i == 0) else 0.0,
+            step_height_mm=args.step_height,
         )
         for i in range(args.n_envs)
     ]
@@ -403,6 +409,7 @@ def main() -> None:
             rank=0,
             render_mode="human" if render_eval_gui else None,
             render_speed=eval_render_speed if render_eval_gui else 0.0,
+            step_height_mm=args.step_height,
         )
     ]
     eval_env = VecNormalize(

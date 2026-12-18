@@ -354,8 +354,8 @@ def main():
     export_binary_stl(shapes["femur_cover"], I,                           f"{URDF_MESH_DIR}/femur_cover_left.stl", 0.30)
     export_binary_stl(shapes["femur_body"],  make_scale_matrix(1, -1, 1), f"{URDF_MESH_DIR}/femur_right.stl", 0.30)
     export_binary_stl(shapes["femur_cover"], make_scale_matrix(1, -1, 1), f"{URDF_MESH_DIR}/femur_cover_right.stl", 0.30)
-    m_ads_l = App.Placement(App.Vector(50.00, +2.50, -4.80), App.Rotation()).toMatrix()
-    m_ads_r = App.Placement(App.Vector(50.00, -2.50, -4.80), App.Rotation(App.Vector(0, 0, 1), 180.0)).toMatrix()
+    m_ads_l = App.Placement(App.Vector(50.00, +2.50, +4.50), App.Rotation()).toMatrix()
+    m_ads_r = App.Placement(App.Vector(50.00, -2.50, +4.50), App.Rotation(App.Vector(0, 0, 1), 180.0)).toMatrix()
     export_binary_stl(shapes["ads1115_board"], m_ads_l, f"{URDF_MESH_DIR}/ads1115_left.stl", 0.35)
     export_binary_stl(shapes["ads1115_board"], m_ads_r, f"{URDF_MESH_DIR}/ads1115_right.stl", 0.35)
 
